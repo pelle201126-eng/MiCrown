@@ -1,0 +1,2708 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workly</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════════
+   DESIGN TOKENS & RESET
+═══════════════════════════════════════════ */
+:root {
+  --bg:          #f8f8f8;
+  --surface:     #ffffff;
+  --sidebar:     #1e1e2e;
+  --sidebar-hover: #2a2a3e;
+  --sidebar-active: #3730a3;
+  --text:        #111827;
+  --text-muted:  #6b7280;
+  --text-sidebar:#c4c4d4;
+  --text-sidebar-active:#ffffff;
+  --border:      #e5e7eb;
+  --accent:      #4f46e5;
+  --accent-light:#ede9fe;
+  --accent-hover:#4338ca;
+  --success:     #10b981;
+  --warning:     #f59e0b;
+  --danger:      #ef4444;
+  --radius:      10px;
+  --radius-sm:   6px;
+  --shadow:      0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.04);
+  --shadow-md:   0 4px 12px rgba(0,0,0,.12);
+  --transition:  .15s ease;
+  --sidebar-w:   230px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;font-family:'Inter',system-ui,sans-serif;font-size:14px;color:var(--text);background:var(--bg);overflow:hidden}
+button{cursor:pointer;border:none;background:none;font-family:inherit;font-size:inherit}
+input,textarea,select{font-family:inherit;font-size:inherit}
+a{text-decoration:none;color:inherit}
+ul{list-style:none}
+img{display:block;max-width:100%}
+
+/* ═══════════════════════════════════════════
+   LAYOUT
+═══════════════════════════════════════════ */
+#app{display:flex;height:100vh;overflow:hidden}
+#sidebar{width:var(--sidebar-w);min-width:var(--sidebar-w);background:var(--sidebar);display:flex;flex-direction:column;overflow:hidden;z-index:10}
+#main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+#topbar{height:52px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 20px;gap:12px;flex-shrink:0}
+#content{flex:1;overflow-y:auto;padding:24px}
+
+/* sidebar */
+.sb-logo{padding:16px 16px 12px;display:flex;align-items:center;gap:10px;border-bottom:1px solid rgba(255,255,255,.07)}
+.sb-logo-mark{width:30px;height:30px;background:var(--accent);border-radius:7px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:14px;flex-shrink:0}
+.sb-logo-name{color:#fff;font-weight:600;font-size:15px;letter-spacing:-.3px}
+.sb-logo-company{color:var(--text-sidebar);font-size:11px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px}
+.sb-nav{flex:1;overflow-y:auto;padding:8px 0}
+.sb-nav::-webkit-scrollbar{width:0}
+.sb-section{padding:12px 12px 4px;font-size:10px;font-weight:600;color:rgba(255,255,255,.3);text-transform:uppercase;letter-spacing:.8px}
+.sb-item{display:flex;align-items:center;gap:10px;padding:8px 12px;margin:1px 6px;border-radius:7px;color:var(--text-sidebar);cursor:pointer;transition:all var(--transition);position:relative;font-size:13.5px}
+.sb-item:hover{background:var(--sidebar-hover);color:#fff}
+.sb-item.active{background:var(--sidebar-active);color:var(--text-sidebar-active)}
+.sb-item svg{flex-shrink:0;opacity:.8}
+.sb-item.active svg{opacity:1}
+.sb-badge{margin-left:auto;background:#ef4444;color:#fff;font-size:10px;font-weight:700;padding:1px 5px;border-radius:9px;min-width:17px;text-align:center}
+.sb-footer{padding:12px;border-top:1px solid rgba(255,255,255,.07)}
+.sb-user{display:flex;align-items:center;gap:9px;padding:8px;border-radius:var(--radius-sm);cursor:pointer;transition:background var(--transition)}
+.sb-user:hover{background:rgba(255,255,255,.07)}
+.sb-user-name{color:#fff;font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px}
+.sb-user-status{color:var(--text-sidebar);font-size:11px}
+
+/* avatar */
+.avatar{border-radius:50%;background:var(--accent-light);color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:600;flex-shrink:0;font-size:12px}
+.avatar img{border-radius:50%;object-fit:cover;width:100%;height:100%}
+.av-sm{width:28px;height:28px;font-size:11px}
+.av-md{width:36px;height:36px}
+.av-lg{width:48px;height:48px;font-size:16px}
+
+/* topbar */
+.topbar-title{font-weight:600;font-size:16px;flex:1}
+.topbar-search{display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:5px 10px;min-width:220px}
+.topbar-search input{border:none;background:none;outline:none;width:100%;color:var(--text)}
+.topbar-search input::placeholder{color:var(--text-muted)}
+.topbar-actions{display:flex;align-items:center;gap:6px}
+.icon-btn{width:34px;height:34px;border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;color:var(--text-muted);transition:all var(--transition);position:relative}
+.icon-btn:hover{background:var(--border);color:var(--text)}
+.notif-dot{position:absolute;top:5px;right:5px;width:7px;height:7px;background:#ef4444;border-radius:50%;border:1.5px solid #fff}
+
+/* cards / surfaces */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow)}
+.card-sm{padding:14px 16px}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:7px;padding:7px 14px;border-radius:var(--radius-sm);font-weight:500;font-size:13.5px;transition:all var(--transition);cursor:pointer}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:var(--accent-hover)}
+.btn-secondary{background:var(--surface);color:var(--text);border:1px solid var(--border)}
+.btn-secondary:hover{background:var(--bg)}
+.btn-danger{background:var(--danger);color:#fff}
+.btn-danger:hover{background:#dc2626}
+.btn-ghost{color:var(--text-muted);padding:6px 10px}
+.btn-ghost:hover{color:var(--text);background:var(--border)}
+.btn-sm{padding:5px 10px;font-size:12.5px}
+.btn-icon{padding:7px;border-radius:var(--radius-sm)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+
+/* forms */
+.form-group{display:flex;flex-direction:column;gap:5px;margin-bottom:16px}
+.form-label{font-size:13px;font-weight:500;color:var(--text)}
+.form-input{border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 11px;outline:none;width:100%;background:var(--surface);transition:border var(--transition)}
+.form-input:focus{border-color:var(--accent);box-shadow:0 0 0 2px rgba(79,70,229,.12)}
+.form-input.error{border-color:var(--danger)}
+.form-textarea{resize:vertical;min-height:80px}
+.form-select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:30px}
+.form-error{font-size:12px;color:var(--danger)}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+/* modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:1000;padding:20px;animation:fadeIn .15s ease}
+.modal{background:var(--surface);border-radius:var(--radius);width:100%;max-width:520px;max-height:90vh;overflow-y:auto;box-shadow:var(--shadow-md);animation:slideUp .2s ease}
+.modal-header{padding:20px 24px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.modal-title{font-weight:600;font-size:16px}
+.modal-body{padding:20px 24px}
+.modal-footer{padding:14px 24px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px}
+
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes slideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+
+/* toast */
+#toast-container{position:fixed;bottom:24px;right:24px;z-index:9999;display:flex;flex-direction:column;gap:8px}
+.toast{padding:12px 16px;border-radius:var(--radius-sm);box-shadow:var(--shadow-md);font-size:13.5px;font-weight:500;min-width:260px;display:flex;align-items:center;gap:10px;animation:slideUp .2s ease}
+.toast-success{background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0}
+.toast-error{background:#fef2f2;color:#991b1b;border:1px solid #fecaca}
+.toast-info{background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe}
+
+/* badges / chips */
+.badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:9px;font-size:11.5px;font-weight:500}
+.badge-purple{background:#ede9fe;color:#6d28d9}
+.badge-green{background:#ecfdf5;color:#065f46}
+.badge-yellow{background:#fffbeb;color:#92400e}
+.badge-red{background:#fef2f2;color:#991b1b}
+.badge-gray{background:#f3f4f6;color:#374151}
+.badge-blue{background:#eff6ff;color:#1e40af}
+
+/* spinner */
+.spinner{width:20px;height:20px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-center{display:flex;align-items:center;justify-content:center;padding:60px;gap:12px;color:var(--text-muted)}
+
+/* tag */
+.priority-low{color:#6b7280;background:#f3f4f6}
+.priority-normal{color:#1e40af;background:#eff6ff}
+.priority-high{color:#991b1b;background:#fef2f2}
+.status-todo{color:#6b7280;background:#f3f4f6}
+.status-in_progress{color:#1e40af;background:#eff6ff}
+.status-done{color:#065f46;background:#ecfdf5}
+
+/* ═══════════════════════════════════════════
+   AUTH SCREENS
+═══════════════════════════════════════════ */
+#auth-screen{position:fixed;inset:0;background:linear-gradient(135deg,#1e1e2e 0%,#312e81 100%);display:flex;align-items:center;justify-content:center;z-index:500}
+.auth-box{background:#fff;border-radius:16px;padding:40px;width:100%;max-width:420px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.auth-logo{display:flex;align-items:center;gap:10px;margin-bottom:28px;justify-content:center}
+.auth-logo-mark{width:38px;height:38px;background:var(--accent);border-radius:9px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:17px}
+.auth-logo-name{font-size:22px;font-weight:700;letter-spacing:-.5px}
+.auth-title{font-size:20px;font-weight:700;margin-bottom:6px}
+.auth-subtitle{color:var(--text-muted);font-size:13.5px;margin-bottom:24px}
+.auth-tabs{display:flex;border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:24px;overflow:hidden}
+.auth-tab{flex:1;padding:8px;text-align:center;font-size:13.5px;font-weight:500;color:var(--text-muted);cursor:pointer;transition:all var(--transition)}
+.auth-tab.active{background:var(--accent);color:#fff}
+.auth-link{color:var(--accent);cursor:pointer;font-size:13px}
+.auth-link:hover{text-decoration:underline}
+.auth-divider{text-align:center;color:var(--text-muted);font-size:12px;margin:16px 0;position:relative}
+.auth-divider::before,.auth-divider::after{content:'';position:absolute;top:50%;width:42%;height:1px;background:var(--border)}
+.auth-divider::before{left:0}
+.auth-divider::after{right:0}
+
+/* ═══════════════════════════════════════════
+   OVERVIEW / DASHBOARD
+═══════════════════════════════════════════ */
+.overview-welcome{margin-bottom:24px}
+.overview-welcome h1{font-size:22px;font-weight:700;margin-bottom:4px}
+.overview-welcome p{color:var(--text-muted)}
+.overview-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-bottom:24px}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px;display:flex;align-items:center;gap:14px;box-shadow:var(--shadow)}
+.stat-icon{width:42px;height:42px;border-radius:9px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.stat-num{font-size:22px;font-weight:700;line-height:1}
+.stat-label{color:var(--text-muted);font-size:12.5px;margin-top:2px}
+.quick-actions{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:24px}
+.overview-cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.section-title{font-size:14.5px;font-weight:600}
+.empty-state{text-align:center;padding:32px;color:var(--text-muted);font-size:13px}
+.activity-item{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+.activity-item:last-child{border-bottom:none}
+.activity-dot{width:8px;height:8px;border-radius:50%;margin-top:5px;flex-shrink:0}
+.activity-text{font-size:13px;color:var(--text)}
+.activity-time{font-size:11.5px;color:var(--text-muted);margin-top:2px}
+
+/* ═══════════════════════════════════════════
+   CHAT
+═══════════════════════════════════════════ */
+.chat-layout{display:flex;height:100%;margin:-24px;overflow:hidden}
+.chat-sidebar{width:240px;border-right:1px solid var(--border);background:var(--surface);display:flex;flex-direction:column;overflow:hidden}
+.chat-sidebar-header{padding:14px 14px 10px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.chat-sidebar-title{font-weight:600;font-size:13.5px}
+.conv-list{flex:1;overflow-y:auto;padding:6px}
+.conv-item{padding:9px 10px;border-radius:var(--radius-sm);cursor:pointer;transition:background var(--transition);display:flex;align-items:center;gap:9px}
+.conv-item:hover{background:var(--bg)}
+.conv-item.active{background:var(--accent-light)}
+.conv-item-info{flex:1;min-width:0}
+.conv-item-name{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conv-item-last{font-size:11.5px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.conv-unread{width:17px;height:17px;background:var(--accent);color:#fff;border-radius:50%;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.chat-main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.chat-topbar{padding:12px 16px;border-bottom:1px solid var(--border);background:var(--surface);display:flex;align-items:center;gap:10px}
+.chat-topbar-name{font-weight:600;font-size:14.5px}
+.chat-topbar-members{font-size:12px;color:var(--text-muted)}
+.messages-area{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:4px}
+.msg{display:flex;gap:9px;padding:3px 0;animation:fadeIn .15s ease}
+.msg.own{flex-direction:row-reverse}
+.msg-bubble{max-width:72%;padding:9px 12px;border-radius:12px;font-size:13.5px;line-height:1.5}
+.msg-bubble{background:#f3f4f6;border-radius:12px 12px 12px 3px}
+.msg.own .msg-bubble{background:var(--accent);color:#fff;border-radius:12px 12px 3px 12px}
+.msg-meta{font-size:11px;color:var(--text-muted);margin-top:3px;white-space:nowrap}
+.msg.own .msg-meta{text-align:right}
+.msg-sender{font-size:11.5px;font-weight:600;color:var(--text-muted);margin-bottom:2px}
+.chat-input-area{padding:12px 16px;border-top:1px solid var(--border);background:var(--surface)}
+.chat-input-box{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:9px;padding:6px 8px 6px 12px;background:var(--bg)}
+.chat-input-box:focus-within{border-color:var(--accent)}
+.chat-input-box textarea{flex:1;border:none;background:none;outline:none;resize:none;font-family:inherit;font-size:13.5px;max-height:120px;line-height:1.5}
+.chat-no-conv{flex:1;display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:14px}
+
+/* ═══════════════════════════════════════════
+   CALENDAR
+═══════════════════════════════════════════ */
+.cal-toolbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.cal-toolbar-title{font-size:17px;font-weight:700}
+.cal-view-tabs{display:flex;border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden}
+.cal-view-tab{padding:6px 14px;font-size:13px;font-weight:500;color:var(--text-muted);cursor:pointer;transition:all var(--transition)}
+.cal-view-tab.active{background:var(--accent);color:#fff}
+.cal-grid{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.cal-header-row{display:grid;grid-template-columns:repeat(7,1fr);background:var(--bg)}
+.cal-header-cell{padding:10px;text-align:center;font-size:12px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--border)}
+.cal-body{display:grid;grid-template-columns:repeat(7,1fr)}
+.cal-cell{min-height:90px;padding:6px;border-bottom:1px solid var(--border);border-right:1px solid var(--border);cursor:pointer;transition:background var(--transition)}
+.cal-cell:hover{background:var(--bg)}
+.cal-cell:nth-child(7n){border-right:none}
+.cal-cell.other-month{opacity:.35}
+.cal-cell.today .cal-day{background:var(--accent);color:#fff;border-radius:50%}
+.cal-day{width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:500;border-radius:50%}
+.cal-event{margin-top:3px;padding:2px 5px;border-radius:4px;font-size:11px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.cal-event-blue{background:#dbeafe;color:#1e40af}
+.cal-event-purple{background:#ede9fe;color:#6d28d9}
+.cal-event-green{background:#dcfce7;color:#15803d}
+.week-grid{display:grid;grid-template-columns:60px repeat(7,1fr);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.week-header{padding:10px 6px;text-align:center;font-size:12px;font-weight:600;border-bottom:1px solid var(--border);border-right:1px solid var(--border)}
+.week-time{padding:4px 8px;font-size:11px;color:var(--text-muted);text-align:right;border-right:1px solid var(--border);border-bottom:1px solid var(--border)}
+.week-cell{border-right:1px solid var(--border);border-bottom:1px solid var(--border);min-height:40px;padding:2px;cursor:pointer}
+.week-cell:hover{background:var(--bg)}
+.week-cell:last-child{border-right:none}
+
+/* ═══════════════════════════════════════════
+   BOOKINGS
+═══════════════════════════════════════════ */
+.booking-types-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-bottom:28px}
+.booking-type-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px;cursor:pointer;transition:all var(--transition);position:relative}
+.booking-type-card:hover{box-shadow:var(--shadow-md);transform:translateY(-1px)}
+.booking-type-color{width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;margin-bottom:12px}
+.booking-type-name{font-weight:600;font-size:14.5px;margin-bottom:4px}
+.booking-type-dur{font-size:12px;color:var(--text-muted)}
+.bookings-table{width:100%;border-collapse:collapse}
+.bookings-table th{padding:10px 12px;text-align:left;font-size:12px;font-weight:600;color:var(--text-muted);border-bottom:1px solid var(--border);background:var(--bg)}
+.bookings-table td{padding:12px;border-bottom:1px solid var(--border);font-size:13.5px}
+.bookings-table tr:last-child td{border-bottom:none}
+.bookings-table tr:hover td{background:var(--bg)}
+
+/* ═══════════════════════════════════════════
+   CONTACTS
+═══════════════════════════════════════════ */
+.contacts-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.contact-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;transition:all var(--transition)}
+.contact-card:hover{box-shadow:var(--shadow-md)}
+.contact-name{font-weight:600;font-size:14.5px;margin-bottom:2px}
+.contact-company{font-size:12.5px;color:var(--accent);margin-bottom:10px}
+.contact-info{display:flex;flex-direction:column;gap:4px}
+.contact-info-item{font-size:12.5px;color:var(--text-muted);display:flex;align-items:center;gap:5px}
+
+/* ═══════════════════════════════════════════
+   FILES
+═══════════════════════════════════════════ */
+.files-toolbar{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.file-row{display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:1px solid var(--border);transition:background var(--transition)}
+.file-row:hover{background:var(--bg)}
+.file-row:hover .file-actions{opacity:1}
+.file-icon{width:36px;height:36px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.file-name{font-size:13.5px;font-weight:500;flex:1}
+.file-meta{font-size:12px;color:var(--text-muted);min-width:100px;text-align:right}
+.file-actions{opacity:0;transition:opacity var(--transition);display:flex;gap:4px}
+
+/* ═══════════════════════════════════════════
+   TASKS
+═══════════════════════════════════════════ */
+.tasks-filter-bar{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.filter-chip{padding:5px 12px;border-radius:9px;border:1px solid var(--border);font-size:12.5px;font-weight:500;cursor:pointer;transition:all var(--transition);color:var(--text-muted)}
+.filter-chip.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.task-item{display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:8px;transition:all var(--transition)}
+.task-item:hover{box-shadow:var(--shadow)}
+.task-check{width:18px;height:18px;border:2px solid var(--border);border-radius:4px;cursor:pointer;transition:all var(--transition);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.task-check.done{background:var(--success);border-color:var(--success)}
+.task-title{flex:1;font-size:13.5px;font-weight:500}
+.task-title.done{text-decoration:line-through;color:var(--text-muted)}
+.task-meta{display:flex;align-items:center;gap:8px}
+.task-due{font-size:12px;color:var(--text-muted)}
+.task-due.overdue{color:var(--danger)}
+
+/* ═══════════════════════════════════════════
+   NOTIFICATIONS
+═══════════════════════════════════════════ */
+.notif-item{display:flex;align-items:flex-start;gap:12px;padding:14px;border-bottom:1px solid var(--border);transition:background var(--transition);cursor:pointer}
+.notif-item:hover{background:var(--bg)}
+.notif-item.unread{background:var(--accent-light)}
+.notif-icon{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.notif-body{flex:1}
+.notif-title{font-size:13.5px;font-weight:500;margin-bottom:3px}
+.notif-desc{font-size:12.5px;color:var(--text-muted)}
+.notif-time{font-size:11.5px;color:var(--text-muted);margin-top:3px}
+
+/* ═══════════════════════════════════════════
+   SETTINGS
+═══════════════════════════════════════════ */
+.settings-layout{display:grid;grid-template-columns:200px 1fr;gap:24px}
+.settings-nav-item{padding:8px 12px;border-radius:var(--radius-sm);cursor:pointer;font-size:13.5px;color:var(--text-muted);transition:all var(--transition)}
+.settings-nav-item:hover{background:var(--bg);color:var(--text)}
+.settings-nav-item.active{background:var(--accent-light);color:var(--accent);font-weight:500}
+.settings-section{margin-bottom:28px}
+.settings-section-title{font-size:15px;font-weight:600;margin-bottom:4px}
+.settings-section-desc{font-size:13px;color:var(--text-muted);margin-bottom:16px}
+.settings-row{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border)}
+.settings-row:last-child{border-bottom:none}
+.settings-row-info .label{font-size:13.5px;font-weight:500}
+.settings-row-info .desc{font-size:12px;color:var(--text-muted);margin-top:2px}
+.toggle{width:40px;height:22px;background:var(--border);border-radius:11px;position:relative;cursor:pointer;transition:background var(--transition)}
+.toggle.on{background:var(--accent)}
+.toggle::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform var(--transition);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.toggle.on::after{transform:translateX(18px)}
+
+/* ═══════════════════════════════════════════
+   TEAM
+═══════════════════════════════════════════ */
+.team-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;margin-bottom:24px}
+.team-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px}
+.team-card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.team-card-name{font-weight:700;font-size:15px}
+.team-members-preview{display:flex;margin-top:10px}
+.team-member-av{margin-right:-8px;border:2px solid var(--surface)}
+.members-table{width:100%;border-collapse:collapse}
+.members-table th,.members-table td{padding:10px 12px;border-bottom:1px solid var(--border);text-align:left;font-size:13.5px}
+.members-table th{font-size:12px;font-weight:600;color:var(--text-muted);background:var(--bg)}
+.members-table tr:last-child td{border-bottom:none}
+.members-table tr:hover td{background:var(--bg)}
+
+/* ═══════════════════════════════════════════
+   MOBILE
+═══════════════════════════════════════════ */
+.mob-toggle{display:none;width:36px;height:36px;align-items:center;justify-content:center;color:var(--text-muted)}
+@media(max-width:768px){
+  #sidebar{position:fixed;top:0;left:0;bottom:0;transform:translateX(-100%);transition:transform .25s ease;z-index:200}
+  #sidebar.open{transform:none}
+  .mob-toggle{display:flex}
+  .overview-cols{grid-template-columns:1fr}
+  .form-row{grid-template-columns:1fr}
+  .settings-layout{grid-template-columns:1fr}
+  .chat-sidebar{display:none}
+  .chat-sidebar.open{display:flex;position:fixed;inset:0;z-index:100;width:280px}
+  .topbar-search{display:none}
+}
+@media(max-width:500px){
+  #content{padding:14px}
+  .overview-grid{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════
+     AUTH SCREEN
+══════════════════════════════════════════ -->
+<div id="auth-screen">
+  <div class="auth-box">
+    <div class="auth-logo">
+      <div class="auth-logo-mark">W</div>
+      <div class="auth-logo-name">Workly</div>
+    </div>
+    <div id="auth-tabs" class="auth-tabs">
+      <div class="auth-tab active" data-tab="login" onclick="switchAuthTab('login')">Logga in</div>
+      <div class="auth-tab" data-tab="register" onclick="switchAuthTab('register')">Skapa konto</div>
+    </div>
+
+    <!-- Login -->
+    <div id="auth-login">
+      <div class="form-group">
+        <label class="form-label">E-post</label>
+        <input id="login-email" class="form-input" type="email" placeholder="namn@företag.se" autocomplete="email">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Lösenord</label>
+        <input id="login-password" class="form-input" type="password" placeholder="••••••••" autocomplete="current-password">
+      </div>
+      <div id="login-error" class="form-error" style="margin-bottom:12px;display:none"></div>
+      <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="handleLogin()">
+        <span id="login-btn-text">Logga in</span>
+        <span id="login-spinner" class="spinner" style="display:none;width:16px;height:16px;border-width:2px"></span>
+      </button>
+      <div style="text-align:center;margin-top:14px">
+        <span class="auth-link" onclick="showResetPassword()">Glömt lösenord?</span>
+      </div>
+    </div>
+
+    <!-- Register -->
+    <div id="auth-register" style="display:none">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Förnamn</label>
+          <input id="reg-firstname" class="form-input" type="text" placeholder="Anna">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Efternamn</label>
+          <input id="reg-lastname" class="form-input" type="text" placeholder="Lindqvist">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Företagsnamn</label>
+        <input id="reg-company" class="form-input" type="text" placeholder="Ditt Företag AB">
+      </div>
+      <div class="form-group">
+        <label class="form-label">E-post</label>
+        <input id="reg-email" class="form-input" type="email" placeholder="anna@företag.se">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Lösenord</label>
+        <input id="reg-password" class="form-input" type="password" placeholder="Minst 8 tecken">
+      </div>
+      <div id="reg-error" class="form-error" style="margin-bottom:12px;display:none"></div>
+      <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="handleRegister()">
+        <span id="reg-btn-text">Skapa konto</span>
+        <span id="reg-spinner" class="spinner" style="display:none;width:16px;height:16px;border-width:2px"></span>
+      </button>
+    </div>
+
+    <!-- Reset -->
+    <div id="auth-reset" style="display:none">
+      <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px">Ange din e-post så skickar vi en länk för att återställa lösenordet.</p>
+      <div class="form-group">
+        <label class="form-label">E-post</label>
+        <input id="reset-email" class="form-input" type="email" placeholder="namn@företag.se">
+      </div>
+      <div id="reset-error" class="form-error" style="margin-bottom:12px;display:none"></div>
+      <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="handleReset()">Skicka återställningslänk</button>
+      <div style="text-align:center;margin-top:14px">
+        <span class="auth-link" onclick="switchAuthTab('login')">← Tillbaka till inloggning</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     MAIN APP
+══════════════════════════════════════════ -->
+<div id="app" style="display:none">
+
+  <!-- SIDEBAR -->
+  <div id="sidebar">
+    <div class="sb-logo">
+      <div class="sb-logo-mark">W</div>
+      <div>
+        <div class="sb-logo-name">Workly</div>
+        <div class="sb-logo-company" id="sb-company-name">Laddar...</div>
+      </div>
+    </div>
+    <nav class="sb-nav">
+      <div class="sb-section">Huvud</div>
+      <div class="sb-item active" onclick="navigate('overview')" data-section="overview">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        Översikt
+      </div>
+      <div class="sb-item" onclick="navigate('chat')" data-section="chat">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        Chatt
+        <span id="sb-chat-badge" class="sb-badge" style="display:none">0</span>
+      </div>
+      <div class="sb-item" onclick="navigate('team')" data-section="team">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        Team
+      </div>
+      <div class="sb-section">Planering</div>
+      <div class="sb-item" onclick="navigate('calendar')" data-section="calendar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        Kalender
+      </div>
+      <div class="sb-item" onclick="navigate('bookings')" data-section="bookings">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+        Bokningar
+      </div>
+      <div class="sb-item" onclick="navigate('tasks')" data-section="tasks">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        Uppgifter
+      </div>
+      <div class="sb-section">Verktyg</div>
+      <div class="sb-item" onclick="navigate('contacts')" data-section="contacts">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        Kontakter
+      </div>
+      <div class="sb-item" onclick="navigate('files')" data-section="files">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg>
+        Filer
+      </div>
+      <div class="sb-item" onclick="navigate('notifications')" data-section="notifications">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        Notiser
+        <span id="sb-notif-badge" class="sb-badge" style="display:none">0</span>
+      </div>
+    </nav>
+    <div class="sb-footer">
+      <div class="sb-item" onclick="navigate('settings')" data-section="settings">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        Inställningar
+      </div>
+      <div class="sb-user" onclick="navigate('settings')">
+        <div class="avatar av-sm" id="sb-avatar">?</div>
+        <div>
+          <div class="sb-user-name" id="sb-user-name">Laddar...</div>
+          <div class="sb-user-status">Online</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div id="main">
+    <div id="topbar">
+      <button class="mob-toggle" onclick="toggleSidebar()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <span class="topbar-title" id="topbar-title">Översikt</span>
+      <div class="topbar-search">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="global-search" placeholder="Sök..." onkeyup="handleGlobalSearch(event)">
+      </div>
+      <div class="topbar-actions">
+        <button class="icon-btn" onclick="navigate('notifications')" title="Notiser">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span id="topbar-notif-dot" class="notif-dot" style="display:none"></span>
+        </button>
+        <button class="icon-btn" onclick="handleLogout()" title="Logga ut">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </button>
+      </div>
+    </div>
+    <div id="content">
+      <div class="loading-center"><div class="spinner"></div> Laddar...</div>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST CONTAINER -->
+<div id="toast-container"></div>
+
+<!-- ══════════════════════════════════════════
+     JAVASCRIPT
+══════════════════════════════════════════ -->
+<script>
+// ═══════════════════════════════════════════
+// CONFIG – ersätt med dina egna värden
+// ═══════════════════════════════════════════
+const SUPABASE_URL = 'https://zhnjjfnennbwgdclyzri.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_0opNWXNNzuXMu3HZcnilsQ_MtChfZrb';
+
+// ═══════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════
+const { createClient } = supabase;
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  realtime: { params: { eventsPerSecond: 10 } }
+});
+
+let currentUser = null;
+let currentProfile = null;
+let currentSection = 'overview';
+let realtimeSubscriptions = [];
+
+// ═══════════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════════
+function toast(msg, type = 'info', duration = 3500) {
+  const c = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  const icons = {
+    success: '✓', error: '✕', info: 'ℹ'
+  };
+  t.className = `toast toast-${type}`;
+  t.innerHTML = `<span>${icons[type] || 'ℹ'}</span><span>${msg}</span>`;
+  c.appendChild(t);
+  setTimeout(() => { t.style.opacity = '0'; t.style.transform = 'translateX(20px)'; t.style.transition = '.3s'; setTimeout(() => t.remove(), 300); }, duration);
+}
+
+// ═══════════════════════════════════════════
+// AUTH
+// ═══════════════════════════════════════════
+function switchAuthTab(tab) {
+  document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
+  document.querySelector(`[data-tab="${tab}"]`).classList.add('active');
+  document.getElementById('auth-login').style.display = tab === 'login' ? '' : 'none';
+  document.getElementById('auth-register').style.display = tab === 'register' ? '' : 'none';
+  document.getElementById('auth-reset').style.display = 'none';
+}
+
+function showResetPassword() {
+  document.getElementById('auth-login').style.display = 'none';
+  document.getElementById('auth-register').style.display = 'none';
+  document.getElementById('auth-reset').style.display = '';
+  document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
+}
+
+async function handleLogin() {
+  const email = document.getElementById('login-email').value.trim();
+  const password = document.getElementById('login-password').value;
+  const errEl = document.getElementById('login-error');
+  errEl.style.display = 'none';
+
+  if (!email || !password) { errEl.textContent = 'Fyll i e-post och lösenord.'; errEl.style.display = ''; return; }
+
+  setBtnLoading('login-btn-text', 'login-spinner', true);
+  const { data, error } = await sb.auth.signInWithPassword({ email, password });
+  setBtnLoading('login-btn-text', 'login-spinner', false);
+
+  if (error) { errEl.textContent = translateError(error.message); errEl.style.display = ''; return; }
+  await initApp(data.user);
+}
+
+async function handleRegister() {
+  const firstname = document.getElementById('reg-firstname').value.trim();
+  const lastname  = document.getElementById('reg-lastname').value.trim();
+  const company   = document.getElementById('reg-company').value.trim();
+  const email     = document.getElementById('reg-email').value.trim();
+  const password  = document.getElementById('reg-password').value;
+  const errEl     = document.getElementById('reg-error');
+  errEl.style.display = 'none';
+
+  if (!firstname || !company || !email || !password) {
+    errEl.textContent = 'Fyll i alla obligatoriska fält.'; errEl.style.display = ''; return;
+  }
+  if (password.length < 8) {
+    errEl.textContent = 'Lösenordet måste vara minst 8 tecken.'; errEl.style.display = ''; return;
+  }
+
+  setBtnLoading('reg-btn-text', 'reg-spinner', true);
+  const { data, error } = await sb.auth.signUp({
+    email, password,
+    options: { data: { full_name: `${firstname} ${lastname}`.trim(), company_name: company } }
+  });
+  setBtnLoading('reg-btn-text', 'reg-spinner', false);
+
+  if (error) { errEl.textContent = translateError(error.message); errEl.style.display = ''; return; }
+
+  if (data.user && !data.session) {
+    toast('Kontrollera din e-post för att bekräfta registreringen.', 'info', 6000);
+    switchAuthTab('login');
+  } else if (data.session) {
+    await initApp(data.user);
+  }
+}
+
+async function handleReset() {
+  const email = document.getElementById('reset-email').value.trim();
+  const errEl = document.getElementById('reset-error');
+  if (!email) { errEl.textContent = 'Ange din e-post.'; errEl.style.display = ''; return; }
+  const { error } = await sb.auth.resetPasswordForEmail(email, {
+    redirectTo: window.location.href
+  });
+  if (error) { errEl.textContent = translateError(error.message); errEl.style.display = ''; return; }
+  toast('Återställningslänk skickad – kolla din e-post!', 'success');
+  switchAuthTab('login');
+}
+
+async function handleLogout() {
+  realtimeSubscriptions.forEach(s => sb.removeChannel(s));
+  realtimeSubscriptions = [];
+  await sb.auth.signOut();
+  currentUser = null; currentProfile = null;
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('auth-screen').style.display = 'flex';
+  switchAuthTab('login');
+}
+
+function translateError(msg) {
+  if (msg.includes('Invalid login credentials')) return 'Fel e-post eller lösenord.';
+  if (msg.includes('Email not confirmed'))       return 'Bekräfta din e-post innan du loggar in.';
+  if (msg.includes('User already registered'))   return 'Den e-postadressen är redan registrerad.';
+  if (msg.includes('Password should be'))        return 'Lösenordet är för svagt.';
+  return msg;
+}
+
+function setBtnLoading(textId, spinnerId, loading) {
+  document.getElementById(textId).style.display = loading ? 'none' : '';
+  document.getElementById(spinnerId).style.display = loading ? '' : 'none';
+}
+
+// ═══════════════════════════════════════════
+// INIT APP
+// ═══════════════════════════════════════════
+async function initApp(user) {
+  currentUser = user;
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+
+  // Hämta profil
+  const { data: profile } = await sb.from('profiles').select('*, companies(*)').eq('id', user.id).single();
+  currentProfile = profile;
+
+  // UI
+  updateSidebarUser();
+  startRealtime();
+  refreshUnreadCounts();
+  navigate('overview');
+}
+
+function updateSidebarUser() {
+  if (!currentProfile) return;
+  const name = currentProfile.full_name || currentUser.email;
+  document.getElementById('sb-user-name').textContent = name;
+  document.getElementById('sb-company-name').textContent = currentProfile.companies?.name || '';
+  const av = document.getElementById('sb-avatar');
+  av.textContent = getInitials(name);
+}
+
+function getInitials(name) {
+  if (!name) return '?';
+  return name.split(' ').map(w => w[0]).slice(0,2).join('').toUpperCase();
+}
+
+function getAvatarHtml(name, size='md', extra='') {
+  return `<div class="avatar av-${size} ${extra}" title="${name}">${getInitials(name)}</div>`;
+}
+
+// ═══════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════
+const sectionTitles = {
+  overview:'Översikt', chat:'Chatt', team:'Team', calendar:'Kalender',
+  bookings:'Bokningar', contacts:'Kontakter', files:'Filer',
+  tasks:'Uppgifter', notifications:'Notiser', settings:'Inställningar'
+};
+
+async function navigate(section) {
+  currentSection = section;
+  document.querySelectorAll('.sb-item').forEach(el => {
+    el.classList.toggle('active', el.dataset.section === section);
+  });
+  document.getElementById('topbar-title').textContent = sectionTitles[section] || section;
+  document.getElementById('sidebar').classList.remove('open');
+
+  const content = document.getElementById('content');
+  content.innerHTML = '<div class="loading-center"><div class="spinner"></div></div>';
+
+  switch(section) {
+    case 'overview':     await renderOverview(); break;
+    case 'chat':         await renderChat(); break;
+    case 'team':         await renderTeam(); break;
+    case 'calendar':     await renderCalendar(); break;
+    case 'bookings':     await renderBookings(); break;
+    case 'contacts':     await renderContacts(); break;
+    case 'files':        await renderFiles(); break;
+    case 'tasks':        await renderTasks(); break;
+    case 'notifications': await renderNotifications(); break;
+    case 'settings':     await renderSettings(); break;
+    default: content.innerHTML = '<p>Okänd sektion.</p>';
+  }
+}
+
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+}
+
+// ═══════════════════════════════════════════
+// REALTIME
+// ═══════════════════════════════════════════
+function startRealtime() {
+  // Notiser
+  const notifChannel = sb.channel('notifications')
+    .on('postgres_changes', {
+      event: 'INSERT', schema: 'public', table: 'notifications',
+      filter: `user_id=eq.${currentUser.id}`
+    }, () => { refreshUnreadCounts(); })
+    .subscribe();
+  realtimeSubscriptions.push(notifChannel);
+
+  // Meddelanden (realtime om vi är i chat)
+  const msgChannel = sb.channel('messages')
+    .on('postgres_changes', {
+      event: 'INSERT', schema: 'public', table: 'messages'
+    }, (payload) => {
+      if (currentSection === 'chat') {
+        const chatState = window._chatState;
+        if (chatState && payload.new.conversation_id === chatState.activeConvId) {
+          appendMessageToUI(payload.new);
+        }
+        refreshConvList();
+      }
+      refreshUnreadCounts();
+    })
+    .subscribe();
+  realtimeSubscriptions.push(msgChannel);
+}
+
+async function refreshUnreadCounts() {
+  const { count } = await sb.from('notifications').select('*', { count:'exact', head:true })
+    .eq('user_id', currentUser.id).eq('is_read', false);
+  const badge = document.getElementById('sb-notif-badge');
+  const dot   = document.getElementById('topbar-notif-dot');
+  if (count > 0) {
+    badge.textContent = count; badge.style.display = '';
+    dot.style.display = '';
+  } else {
+    badge.style.display = 'none';
+    dot.style.display = 'none';
+  }
+}
+
+// ═══════════════════════════════════════════
+// OVERVIEW
+// ═══════════════════════════════════════════
+async function renderOverview() {
+  const companyId = currentProfile.company_id;
+
+  // Parallellfetch
+  const [
+    { data: meetings },
+    { data: tasks },
+    { data: bookings },
+    { data: notifications }
+  ] = await Promise.all([
+    sb.from('meetings').select('*').eq('company_id', companyId)
+      .gte('starts_at', new Date().toISOString()).order('starts_at').limit(5),
+    sb.from('tasks').select('*,profiles:assigned_to(full_name)').eq('company_id', companyId)
+      .neq('status','done').order('created_at', {ascending:false}).limit(5),
+    sb.from('bookings').select('*,booking_types(name)').eq('company_id', companyId)
+      .gte('starts_at', new Date().toISOString()).order('starts_at').limit(3),
+    sb.from('notifications').select('*').eq('user_id', currentUser.id).eq('is_read', false).limit(5)
+  ]);
+
+  const name = currentProfile.full_name?.split(' ')[0] || 'Hej';
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'God morgon' : hour < 17 ? 'God eftermiddag' : 'God kväll';
+
+  document.getElementById('content').innerHTML = `
+    <div class="overview-welcome">
+      <h1>${greeting}, ${name}! 👋</h1>
+      <p>Här är din översikt för idag, ${formatDate(new Date())}.</p>
+    </div>
+
+    <div class="overview-grid">
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#ede9fe">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6d28d9" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        </div>
+        <div>
+          <div class="stat-num">${meetings?.length || 0}</div>
+          <div class="stat-label">Kommande möten</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#fef3c7">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        </div>
+        <div>
+          <div class="stat-num">${tasks?.length || 0}</div>
+          <div class="stat-label">Öppna uppgifter</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#ecfdf5">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+        </div>
+        <div>
+          <div class="stat-num">${bookings?.length || 0}</div>
+          <div class="stat-label">Bokningar</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#fee2e2">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        </div>
+        <div>
+          <div class="stat-num">${notifications?.length || 0}</div>
+          <div class="stat-label">Olästa notiser</div>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-bottom:20px">
+      <div class="section-header"><div class="section-title">Snabbåtgärder</div></div>
+      <div class="quick-actions">
+        <button class="btn btn-primary" onclick="openNewMeetingModal()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          Nytt möte
+        </button>
+        <button class="btn btn-secondary" onclick="navigate('bookings')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+          Ny bokning
+        </button>
+        <button class="btn btn-secondary" onclick="navigate('chat')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          Nytt meddelande
+        </button>
+        <button class="btn btn-secondary" onclick="openNewTaskModal()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Ny uppgift
+        </button>
+      </div>
+    </div>
+
+    <div class="overview-cols">
+      <div>
+        <div class="card">
+          <div class="section-header">
+            <div class="section-title">Kommande möten</div>
+            <button class="btn btn-ghost btn-sm" onclick="navigate('calendar')">Visa alla</button>
+          </div>
+          ${meetings?.length ? meetings.map(m => `
+            <div class="activity-item">
+              <div class="activity-dot" style="background:var(--accent)"></div>
+              <div>
+                <div class="activity-text">${m.title}</div>
+                <div class="activity-time">${formatDateTime(m.starts_at)}${m.location ? ' · ' + m.location : ''}</div>
+              </div>
+            </div>
+          `).join('') : '<div class="empty-state">Inga kommande möten</div>'}
+        </div>
+      </div>
+      <div>
+        <div class="card">
+          <div class="section-header">
+            <div class="section-title">Mina uppgifter</div>
+            <button class="btn btn-ghost btn-sm" onclick="navigate('tasks')">Visa alla</button>
+          </div>
+          ${tasks?.length ? tasks.map(t => `
+            <div class="activity-item">
+              <div class="activity-dot" style="background:${t.priority==='high'?'#ef4444':t.priority==='normal'?'#6366f1':'#9ca3af'}"></div>
+              <div>
+                <div class="activity-text">${t.title}</div>
+                <div class="activity-time">${t.due_date ? 'Deadline: ' + formatDate(new Date(t.due_date)) : 'Ingen deadline'} · ${statusLabel(t.status)}</div>
+              </div>
+            </div>
+          `).join('') : '<div class="empty-state">Inga öppna uppgifter</div>'}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// ═══════════════════════════════════════════
+// CHAT
+// ═══════════════════════════════════════════
+window._chatState = { activeConvId: null, conversations: [] };
+
+async function renderChat() {
+  document.getElementById('content').style.padding = '0';
+  document.getElementById('content').innerHTML = `
+    <div class="chat-layout">
+      <div class="chat-sidebar" id="chat-sidebar">
+        <div class="chat-sidebar-header">
+          <span class="chat-sidebar-title">Konversationer</span>
+          <button class="btn btn-ghost btn-sm" onclick="openNewConvModal()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Ny
+          </button>
+        </div>
+        <div class="conv-list" id="conv-list">
+          <div class="loading-center" style="padding:20px"><div class="spinner"></div></div>
+        </div>
+      </div>
+      <div id="chat-main" class="chat-main">
+        <div class="chat-no-conv">
+          <div style="text-align:center">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="color:var(--border);margin:0 auto 10px"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <p>Välj en konversation</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+  await refreshConvList();
+}
+
+async function refreshConvList() {
+  const { data: convMembers } = await sb.from('conversation_members')
+    .select('conversation_id').eq('user_id', currentUser.id);
+  if (!convMembers?.length) {
+    document.getElementById('conv-list').innerHTML = '<div style="padding:16px;text-align:center;color:var(--text-muted);font-size:13px">Inga konversationer ännu</div>';
+    return;
+  }
+  const convIds = convMembers.map(c => c.conversation_id);
+  const { data: convs } = await sb.from('conversations')
+    .select('*, conversation_members(profiles(id, full_name))')
+    .in('id', convIds).order('created_at', { ascending: false });
+
+  // Hämta senaste meddelande per konversation
+  const lastMsgs = {};
+  for (const c of convs || []) {
+    const { data: msgs } = await sb.from('messages').select('content, created_at, sender_id')
+      .eq('conversation_id', c.id).order('created_at', { ascending: false }).limit(1);
+    if (msgs?.length) lastMsgs[c.id] = msgs[0];
+  }
+
+  window._chatState.conversations = convs || [];
+
+  const html = (convs || []).map(c => {
+    const isActive = window._chatState.activeConvId === c.id;
+    const members = c.conversation_members?.map(m => m.profiles).filter(p => p?.id !== currentUser.id) || [];
+    const displayName = c.is_group ? (c.name || 'Grupp') : (members[0]?.full_name || 'Okänd');
+    const lastMsg = lastMsgs[c.id];
+    const initials = getInitials(displayName);
+    return `
+      <div class="conv-item ${isActive ? 'active' : ''}" onclick="openConversation('${c.id}')">
+        <div class="avatar av-sm">${initials}</div>
+        <div class="conv-item-info">
+          <div class="conv-item-name">${displayName}</div>
+          <div class="conv-item-last">${lastMsg ? escHtml(lastMsg.content.substring(0,40)) : 'Inget meddelande'}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const el = document.getElementById('conv-list');
+  if (el) el.innerHTML = html || '<div style="padding:16px;text-align:center;color:var(--text-muted);font-size:13px">Inga konversationer</div>';
+}
+
+async function openConversation(convId) {
+  window._chatState.activeConvId = convId;
+  const conv = window._chatState.conversations.find(c => c.id === convId);
+  const members = conv?.conversation_members?.map(m => m.profiles).filter(p => p) || [];
+  const others = members.filter(p => p.id !== currentUser.id);
+  const name = conv?.is_group ? (conv.name || 'Grupp') : (others[0]?.full_name || 'Konversation');
+
+  document.getElementById('chat-main').innerHTML = `
+    <div class="chat-topbar">
+      <div class="avatar av-sm">${getInitials(name)}</div>
+      <div>
+        <div class="chat-topbar-name">${name}</div>
+        <div class="chat-topbar-members">${members.length} deltagare</div>
+      </div>
+    </div>
+    <div class="messages-area" id="messages-area">
+      <div class="loading-center"><div class="spinner"></div></div>
+    </div>
+    <div class="chat-input-area">
+      <div class="chat-input-box">
+        <textarea id="msg-input" placeholder="Skriv ett meddelande..." rows="1"
+          onkeydown="handleMsgKeydown(event)"
+          oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'"></textarea>
+        <button class="btn btn-primary btn-sm" onclick="sendMessage()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
+      </div>
+    </div>
+  `;
+
+  // Markera aktiv i listan
+  document.querySelectorAll('.conv-item').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.conv-item').forEach(el => {
+    if (el.getAttribute('onclick')?.includes(convId)) el.classList.add('active');
+  });
+
+  await loadMessages(convId);
+}
+
+async function loadMessages(convId) {
+  const { data: msgs } = await sb.from('messages')
+    .select('*, profiles:sender_id(full_name)')
+    .eq('conversation_id', convId)
+    .order('created_at', { ascending: true }).limit(50);
+
+  const area = document.getElementById('messages-area');
+  if (!area) return;
+  area.innerHTML = (msgs || []).map(m => renderMessage(m)).join('');
+  area.scrollTop = area.scrollHeight;
+}
+
+function renderMessage(m) {
+  const isOwn = m.sender_id === currentUser.id;
+  const name = m.profiles?.full_name || 'Okänd';
+  return `
+    <div class="msg ${isOwn ? 'own' : ''}">
+      ${!isOwn ? `<div class="avatar av-sm">${getInitials(name)}</div>` : ''}
+      <div>
+        ${!isOwn ? `<div class="msg-sender">${name}</div>` : ''}
+        <div class="msg-bubble">${escHtml(m.content)}</div>
+        <div class="msg-meta">${formatTime(m.created_at)}</div>
+      </div>
+    </div>
+  `;
+}
+
+function appendMessageToUI(msg) {
+  const area = document.getElementById('messages-area');
+  if (!area) return;
+  // Hämta profil snabbt
+  sb.from('profiles').select('full_name').eq('id', msg.sender_id).single().then(({ data: p }) => {
+    const withProfile = { ...msg, profiles: p };
+    area.insertAdjacentHTML('beforeend', renderMessage(withProfile));
+    area.scrollTop = area.scrollHeight;
+  });
+}
+
+function handleMsgKeydown(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+}
+
+async function sendMessage() {
+  const convId = window._chatState.activeConvId;
+  if (!convId) return;
+  const input = document.getElementById('msg-input');
+  const content = input.value.trim();
+  if (!content) return;
+  input.value = ''; input.style.height = '';
+
+  const { error } = await sb.from('messages').insert({
+    conversation_id: convId,
+    sender_id: currentUser.id,
+    content
+  });
+  if (error) toast('Kunde inte skicka meddelande: ' + error.message, 'error');
+}
+
+async function openNewConvModal() {
+  // Hämta kollegor
+  const { data: members } = await sb.from('company_members')
+    .select('profiles(id, full_name)').eq('company_id', currentProfile.company_id);
+  const colleagues = members?.map(m => m.profiles).filter(p => p && p.id !== currentUser.id) || [];
+
+  showModal('Ny konversation', `
+    <div class="form-group">
+      <label class="form-label">Typ</label>
+      <select class="form-input form-select" id="conv-type" onchange="toggleConvGroupName()">
+        <option value="dm">Direktmeddelande</option>
+        <option value="group">Gruppchatt</option>
+      </select>
+    </div>
+    <div class="form-group" id="conv-group-name-group" style="display:none">
+      <label class="form-label">Gruppnamn</label>
+      <input class="form-input" id="conv-group-name" placeholder="t.ex. Projektet Alpha">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Välj medarbetare</label>
+      ${colleagues.length ? colleagues.map(c => `
+        <label style="display:flex;align-items:center;gap:8px;padding:7px 0;cursor:pointer;border-bottom:1px solid var(--border)">
+          <input type="checkbox" value="${c.id}" name="conv-members"> ${c.full_name}
+        </label>
+      `).join('') : '<p style="color:var(--text-muted);font-size:13px">Inga andra medarbetare hittades.</p>'}
+    </div>
+  `, async () => {
+    const type = document.getElementById('conv-type').value;
+    const isGroup = type === 'group';
+    const groupName = document.getElementById('conv-group-name').value.trim();
+    const selectedIds = [...document.querySelectorAll('input[name="conv-members"]:checked')].map(el => el.value);
+
+    if (!selectedIds.length) { toast('Välj minst en person.', 'error'); return; }
+    if (isGroup && !groupName) { toast('Ange ett gruppnamn.', 'error'); return; }
+
+    const { data: conv, error } = await sb.from('conversations').insert({
+      company_id: currentProfile.company_id,
+      name: isGroup ? groupName : null,
+      is_group: isGroup,
+      created_by: currentUser.id
+    }).select().single();
+
+    if (error) { toast('Fel: ' + error.message, 'error'); return; }
+
+    // Lägg till deltagare
+    const membersToAdd = [currentUser.id, ...selectedIds].map(uid => ({
+      conversation_id: conv.id, user_id: uid
+    }));
+    await sb.from('conversation_members').insert(membersToAdd);
+
+    closeModal();
+    await refreshConvList();
+    openConversation(conv.id);
+    toast('Konversation skapad!', 'success');
+  }, 'Skapa');
+}
+
+function toggleConvGroupName() {
+  const isGroup = document.getElementById('conv-type').value === 'group';
+  document.getElementById('conv-group-name-group').style.display = isGroup ? '' : 'none';
+}
+
+// ═══════════════════════════════════════════
+// TEAM
+// ═══════════════════════════════════════════
+async function renderTeam() {
+  const companyId = currentProfile.company_id;
+  const [{ data: teams }, { data: allMembers }] = await Promise.all([
+    sb.from('teams').select('*, team_members(*, profiles(full_name, job_title))').eq('company_id', companyId),
+    sb.from('company_members').select('*, profiles(id, full_name, job_title, is_online)').eq('company_id', companyId)
+  ]);
+
+  const isAdmin = await checkIsAdmin();
+
+  document.getElementById('content').innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px">
+      <h2 style="font-size:18px;font-weight:700">Team & Medarbetare</h2>
+      ${isAdmin ? `<button class="btn btn-primary" onclick="openNewTeamModal()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Nytt team
+      </button>` : ''}
+    </div>
+
+    <div class="card" style="margin-bottom:20px">
+      <div class="section-header">
+        <div class="section-title">Medarbetare (${allMembers?.length || 0})</div>
+        ${isAdmin ? `<button class="btn btn-ghost btn-sm" onclick="openInviteModal()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+          Bjud in
+        </button>` : ''}
+      </div>
+      <table class="members-table">
+        <thead><tr><th>Namn</th><th>Titel</th><th>Roll</th><th>Status</th></tr></thead>
+        <tbody>
+        ${(allMembers || []).map(m => `
+          <tr>
+            <td><div style="display:flex;align-items:center;gap:9px">${getAvatarHtml(m.profiles?.full_name||'?','sm')} ${m.profiles?.full_name || 'Okänd'}</div></td>
+            <td style="color:var(--text-muted)">${m.profiles?.job_title || '—'}</td>
+            <td>${roleBadge(m.role)}</td>
+            <td><span class="badge ${m.profiles?.is_online ? 'badge-green':'badge-gray'}">${m.profiles?.is_online ? 'Online':'Offline'}</span></td>
+          </tr>
+        `).join('')}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="section-header" style="margin-bottom:14px">
+      <div class="section-title">Team (${teams?.length || 0})</div>
+    </div>
+    <div class="team-cards">
+      ${(teams || []).map(t => `
+        <div class="card">
+          <div class="team-card-header">
+            <div class="team-card-name">${t.name}</div>
+            ${isAdmin ? `<button class="btn btn-ghost btn-sm" onclick="openAddTeamMemberModal('${t.id}','${escHtml(t.name)}')">+ Lägg till</button>` : ''}
+          </div>
+          <div style="color:var(--text-muted);font-size:12.5px;margin-bottom:10px">${t.description || ''}</div>
+          <div style="font-size:12.5px;color:var(--text-muted);margin-bottom:6px">${t.team_members?.length || 0} medarbetare</div>
+          <div class="team-members-preview">
+            ${(t.team_members||[]).slice(0,5).map(m => `<div class="avatar av-sm team-member-av" title="${m.profiles?.full_name||'?'}">${getInitials(m.profiles?.full_name||'?')}</div>`).join('')}
+          </div>
+        </div>
+      `).join('') || '<div class="card empty-state">Inga team ännu. Skapa ett för att komma igång.</div>'}
+    </div>
+  `;
+}
+
+function roleBadge(role) {
+  const map = { owner:'badge-purple', admin:'badge-blue', member:'badge-gray' };
+  const labels = { owner:'Ägare', admin:'Admin', member:'Medarbetare' };
+  return `<span class="badge ${map[role]||'badge-gray'}">${labels[role]||role}</span>`;
+}
+
+async function openNewTeamModal() {
+  showModal('Skapa nytt team', `
+    <div class="form-group">
+      <label class="form-label">Teamnamn *</label>
+      <input class="form-input" id="team-name" placeholder="t.ex. Produkt">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Beskrivning</label>
+      <input class="form-input" id="team-desc" placeholder="Kort beskrivning">
+    </div>
+  `, async () => {
+    const name = document.getElementById('team-name').value.trim();
+    if (!name) { toast('Ange ett teamnamn.', 'error'); return; }
+    const { error } = await sb.from('teams').insert({
+      company_id: currentProfile.company_id,
+      name, description: document.getElementById('team-desc').value.trim(),
+      created_by: currentUser.id
+    });
+    if (error) { toast('Fel: ' + error.message, 'error'); return; }
+    closeModal(); toast('Team skapat!', 'success'); renderTeam();
+  });
+}
+
+async function openAddTeamMemberModal(teamId, teamName) {
+  const { data: members } = await sb.from('company_members')
+    .select('profiles(id, full_name)').eq('company_id', currentProfile.company_id);
+  const colleagues = members?.map(m => m.profiles).filter(Boolean) || [];
+
+  showModal(`Lägg till i ${teamName}`, `
+    ${colleagues.map(c => `
+      <label style="display:flex;align-items:center;gap:8px;padding:7px 0;cursor:pointer;border-bottom:1px solid var(--border)">
+        <input type="checkbox" value="${c.id}" name="add-member"> ${c.full_name}
+      </label>
+    `).join('')}
+  `, async () => {
+    const ids = [...document.querySelectorAll('input[name="add-member"]:checked')].map(el => el.value);
+    if (!ids.length) { toast('Välj minst en person.', 'error'); return; }
+    await sb.from('team_members').upsert(ids.map(uid => ({ team_id: teamId, user_id: uid })));
+    closeModal(); toast('Medarbetare tillagda!', 'success'); renderTeam();
+  });
+}
+
+async function openInviteModal() {
+  showModal('Bjud in medarbetare', `
+    <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px">Skicka en inbjudan via e-post till en ny medarbetare.</p>
+    <div class="form-group">
+      <label class="form-label">E-post *</label>
+      <input class="form-input" id="invite-email" type="email" placeholder="medarbetare@företag.se">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Roll</label>
+      <select class="form-input form-select" id="invite-role">
+        <option value="member">Medarbetare</option>
+        <option value="admin">Administratör</option>
+      </select>
+    </div>
+  `, async () => {
+    const email = document.getElementById('invite-email').value.trim();
+    const role  = document.getElementById('invite-role').value;
+    if (!email) { toast('Ange en e-postadress.', 'error'); return; }
+
+    const { error } = await sb.from('invitations').insert({
+      company_id: currentProfile.company_id,
+      invited_by: currentUser.id,
+      email, role
+    });
+    if (error) { toast('Fel: ' + error.message, 'error'); return; }
+
+    closeModal();
+    toast('Inbjudan registrerad! (E-post kräver konfigurerad Supabase SMTP)', 'success');
+  });
+}
+
+// ═══════════════════════════════════════════
+// CALENDAR
+// ═══════════════════════════════════════════
+let calState = { view: 'month', date: new Date() };
+
+async function renderCalendar() {
+  document.getElementById('content').innerHTML = `
+    <div class="cal-toolbar">
+      <div style="display:flex;gap:6px">
+        <button class="btn btn-secondary btn-sm" onclick="calNav(-1)">‹</button>
+        <button class="btn btn-secondary btn-sm" onclick="calToday()">Idag</button>
+        <button class="btn btn-secondary btn-sm" onclick="calNav(1)">›</button>
+      </div>
+      <div class="cal-toolbar-title" id="cal-title"></div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <div class="cal-view-tabs">
+          <div class="cal-view-tab ${calState.view==='month'?'active':''}" onclick="setCalView('month')">Månad</div>
+          <div class="cal-view-tab ${calState.view==='week'?'active':''}" onclick="setCalView('week')">Vecka</div>
+          <div class="cal-view-tab ${calState.view==='day'?'active':''}" onclick="setCalView('day')">Dag</div>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="openNewMeetingModal()">+ Nytt möte</button>
+      </div>
+    </div>
+    <div id="cal-body"></div>
+  `;
+  await renderCalBody();
+}
+
+async function renderCalBody() {
+  const d = calState.date;
+  const companyId = currentProfile.company_id;
+
+  let from, to;
+  if (calState.view === 'month') {
+    from = new Date(d.getFullYear(), d.getMonth(), 1);
+    to   = new Date(d.getFullYear(), d.getMonth()+1, 0, 23, 59, 59);
+    document.getElementById('cal-title').textContent = d.toLocaleDateString('sv-SE', { month:'long', year:'numeric' });
+  } else if (calState.view === 'week') {
+    const day = d.getDay(); const diff = d.getDate() - day + (day===0?-6:1);
+    from = new Date(d.getFullYear(), d.getMonth(), diff);
+    to   = new Date(from); to.setDate(from.getDate()+6); to.setHours(23,59,59);
+    document.getElementById('cal-title').textContent = `Vecka ${getWeekNumber(from)}, ${from.getFullYear()}`;
+  } else {
+    from = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    to   = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59);
+    document.getElementById('cal-title').textContent = d.toLocaleDateString('sv-SE', { weekday:'long', day:'numeric', month:'long' });
+  }
+
+  const { data: meetings } = await sb.from('meetings').select('*')
+    .eq('company_id', companyId)
+    .gte('starts_at', from.toISOString())
+    .lte('starts_at', to.toISOString())
+    .order('starts_at');
+
+  const { data: bookings } = await sb.from('bookings').select('*, booking_types(name)')
+    .eq('company_id', companyId).eq('status','confirmed')
+    .gte('starts_at', from.toISOString())
+    .lte('starts_at', to.toISOString());
+
+  const calBody = document.getElementById('cal-body');
+
+  if (calState.view === 'month') {
+    renderMonthView(calBody, d, meetings||[], bookings||[]);
+  } else if (calState.view === 'week') {
+    renderWeekView(calBody, from, meetings||[], bookings||[]);
+  } else {
+    renderDayView(calBody, d, meetings||[], bookings||[]);
+  }
+}
+
+function renderMonthView(el, d, meetings, bookings) {
+  const year = d.getFullYear(), month = d.getMonth();
+  const firstDay = new Date(year, month, 1);
+  const startDay = firstDay.getDay(); // 0=sun
+  const daysInMonth = new Date(year, month+1, 0).getDate();
+  const startOffset = (startDay === 0) ? 6 : startDay-1; // Mon-first
+  const today = new Date();
+
+  const days = ['Mån','Tis','Ons','Tor','Fre','Lör','Sön'];
+
+  const eventsByDay = {};
+  [...meetings, ...bookings].forEach(e => {
+    const day = new Date(e.starts_at).getDate();
+    const mo  = new Date(e.starts_at).getMonth();
+    if (mo === month) {
+      if (!eventsByDay[day]) eventsByDay[day] = [];
+      eventsByDay[day].push(e);
+    }
+  });
+
+  let cells = '';
+  // Tomma celler i början
+  for (let i = 0; i < startOffset; i++) {
+    cells += `<div class="cal-cell other-month"></div>`;
+  }
+  for (let day = 1; day <= daysInMonth; day++) {
+    const isToday = today.getFullYear()===year && today.getMonth()===month && today.getDate()===day;
+    const events = eventsByDay[day] || [];
+    cells += `
+      <div class="cal-cell ${isToday?'today':''}" onclick="calDayClick(${year},${month},${day})">
+        <div class="cal-day">${day}</div>
+        ${events.slice(0,3).map(e => {
+          const isMeeting = 'title' in e;
+          const label = isMeeting ? e.title : (e.booking_types?.name || 'Bokning');
+          const cls = isMeeting ? 'cal-event-purple' : 'cal-event-green';
+          return `<div class="cal-event ${cls}" title="${label}">${label}</div>`;
+        }).join('')}
+        ${events.length > 3 ? `<div style="font-size:10px;color:var(--text-muted);margin-top:2px">+${events.length-3} till</div>` : ''}
+      </div>
+    `;
+  }
+  // Fyll ut med tomma celler
+  const totalCells = startOffset + daysInMonth;
+  const remainder = totalCells % 7;
+  if (remainder) for (let i = 0; i < 7-remainder; i++) cells += `<div class="cal-cell other-month"></div>`;
+
+  el.innerHTML = `
+    <div class="cal-grid">
+      <div class="cal-header-row">${days.map(d=>`<div class="cal-header-cell">${d}</div>`).join('')}</div>
+      <div class="cal-body">${cells}</div>
+    </div>
+  `;
+}
+
+function renderWeekView(el, weekStart, meetings, bookings) {
+  const hours = Array.from({length:16}, (_,i) => i+7); // 07-22
+  const days = Array.from({length:7}, (_,i) => {
+    const d = new Date(weekStart); d.setDate(weekStart.getDate()+i); return d;
+  });
+
+  const eventsByDay = {};
+  [...meetings, ...bookings].forEach(e => {
+    const dateKey = new Date(e.starts_at).toDateString();
+    if (!eventsByDay[dateKey]) eventsByDay[dateKey] = [];
+    eventsByDay[dateKey].push(e);
+  });
+
+  const today = new Date().toDateString();
+
+  el.innerHTML = `
+    <div class="week-grid" style="grid-template-columns:60px repeat(7,1fr)">
+      <div class="week-header" style="border-bottom:2px solid var(--border)"></div>
+      ${days.map(d => `<div class="week-header" style="border-bottom:2px solid var(--border);${d.toDateString()===today?'background:var(--accent-light);color:var(--accent)':''}">${d.toLocaleDateString('sv-SE',{weekday:'short'})} ${d.getDate()}</div>`).join('')}
+      ${hours.map(h => `
+        <div class="week-time">${h}:00</div>
+        ${days.map(d => {
+          const events = (eventsByDay[d.toDateString()] || []).filter(e => new Date(e.starts_at).getHours() === h);
+          return `<div class="week-cell" onclick="calDayClick(${d.getFullYear()},${d.getMonth()},${d.getDate()})">
+            ${events.map(e => {
+              const label = e.title || e.booking_types?.name || 'Bokning';
+              return `<div class="cal-event cal-event-purple" style="margin-top:0">${label}</div>`;
+            }).join('')}
+          </div>`;
+        }).join('')}
+      `).join('')}
+    </div>
+  `;
+}
+
+function renderDayView(el, d, meetings, bookings) {
+  const events = [...meetings, ...bookings].map(e => ({
+    ...e,
+    label: e.title || e.booking_types?.name || 'Bokning',
+    hour: new Date(e.starts_at).getHours()
+  }));
+
+  const hours = Array.from({length:16}, (_,i) => i+7);
+  const rows = hours.map(h => {
+    const evts = events.filter(e => e.hour === h);
+    return `
+      <div style="display:grid;grid-template-columns:60px 1fr;border-bottom:1px solid var(--border);min-height:52px">
+        <div style="padding:4px 8px;font-size:11px;color:var(--text-muted);text-align:right;border-right:1px solid var(--border)">${h}:00</div>
+        <div style="padding:4px 6px">
+          ${evts.map(e => `
+            <div class="cal-event cal-event-purple" onclick="openMeetingDetail('${e.id}')" style="font-size:12px;padding:4px 7px;margin-bottom:3px">
+              ${e.label} · ${formatTime(e.starts_at)}–${formatTime(e.ends_at)}
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  el.innerHTML = `<div class="cal-grid">${rows}</div>`;
+}
+
+function calNav(dir) {
+  const d = calState.date;
+  if (calState.view === 'month') d.setMonth(d.getMonth()+dir);
+  else if (calState.view === 'week') d.setDate(d.getDate()+dir*7);
+  else d.setDate(d.getDate()+dir);
+  calState.date = new Date(d);
+  renderCalBody();
+}
+
+function calToday() { calState.date = new Date(); renderCalBody(); }
+
+function setCalView(view) {
+  calState.view = view;
+  renderCalendar();
+}
+
+function calDayClick(year, month, day) {
+  calState.date = new Date(year, month, day);
+  calState.view = 'day';
+  renderCalendar();
+}
+
+function openMeetingDetail(id) {
+  // Öppna redigeringsmodal
+  sb.from('meetings').select('*').eq('id', id).single().then(({ data: m }) => {
+    if (!m) return;
+    openEditMeetingModal(m);
+  });
+}
+
+function openNewMeetingModal(prefillDate = null) {
+  const dateStr = prefillDate ? prefillDate.toISOString().slice(0,16) : new Date().toISOString().slice(0,16);
+  const endStr  = prefillDate ? new Date(+prefillDate + 3600000).toISOString().slice(0,16) : new Date(Date.now()+3600000).toISOString().slice(0,16);
+
+  showModal('Nytt möte', `
+    <div class="form-group">
+      <label class="form-label">Titel *</label>
+      <input class="form-input" id="mtg-title" placeholder="Mötestitel">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Starttid *</label>
+        <input class="form-input" id="mtg-start" type="datetime-local" value="${dateStr}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Sluttid *</label>
+        <input class="form-input" id="mtg-end" type="datetime-local" value="${endStr}">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Plats / Videolänk</label>
+      <input class="form-input" id="mtg-location" placeholder="Konferensrum A eller https://meet.google.com/...">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Beskrivning</label>
+      <textarea class="form-input form-textarea" id="mtg-desc" placeholder="Agenda, anteckningar..."></textarea>
+    </div>
+  `, async () => {
+    const title    = document.getElementById('mtg-title').value.trim();
+    const starts   = document.getElementById('mtg-start').value;
+    const ends     = document.getElementById('mtg-end').value;
+    const location = document.getElementById('mtg-location').value.trim();
+    const desc     = document.getElementById('mtg-desc').value.trim();
+
+    if (!title || !starts || !ends) { toast('Fyll i titel och tider.', 'error'); return; }
+    if (new Date(ends) <= new Date(starts)) { toast('Sluttid måste vara efter starttid.', 'error'); return; }
+
+    const { data: mtg, error } = await sb.from('meetings').insert({
+      company_id: currentProfile.company_id,
+      title, starts_at: starts, ends_at: ends,
+      location, description: desc,
+      created_by: currentUser.id
+    }).select().single();
+
+    if (error) { toast('Fel: ' + error.message, 'error'); return; }
+
+    // Lägg till skaparen som deltagare
+    await sb.from('meeting_attendees').insert({ meeting_id: mtg.id, user_id: currentUser.id, rsvp:'yes' });
+
+    closeModal();
+    toast('Möte skapat!', 'success');
+    if (currentSection === 'calendar') renderCalBody();
+    if (currentSection === 'overview') renderOverview();
+  });
+}
+
+function openEditMeetingModal(m) {
+  showModal('Redigera möte', `
+    <div class="form-group">
+      <label class="form-label">Titel *</label>
+      <input class="form-input" id="mtg-title" value="${escHtml(m.title)}">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Starttid *</label>
+        <input class="form-input" id="mtg-start" type="datetime-local" value="${m.starts_at.slice(0,16)}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Sluttid *</label>
+        <input class="form-input" id="mtg-end" type="datetime-local" value="${m.ends_at.slice(0,16)}">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Plats / Videolänk</label>
+      <input class="form-input" id="mtg-location" value="${escHtml(m.location||'')}">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Beskrivning</label>
+      <textarea class="form-input form-textarea" id="mtg-desc">${escHtml(m.description||'')}</textarea>
+    </div>
+    <hr style="border:none;border-top:1px solid var(--border);margin:16px 0">
+    <button class="btn btn-danger btn-sm" onclick="deleteMeeting('${m.id}')">Ta bort möte</button>
+  `, async () => {
+    const title  = document.getElementById('mtg-title').value.trim();
+    const starts = document.getElementById('mtg-start').value;
+    const ends   = document.getElementById('mtg-end').value;
+    if (!title || !starts || !ends) { toast('Fyll i obligatoriska fält.', 'error'); return; }
+
+    const { error } = await sb.from('meetings').update({
+      title, starts_at: starts, ends_at: ends,
+      location: document.getElementById('mtg-location').value.trim(),
+      description: document.getElementById('mtg-desc').value.trim()
+    }).eq('id', m.id);
+
+    if (error) { toast('Fel: ' + error.message, 'error'); return; }
+    closeModal(); toast('Möte uppdaterat!', 'success');
+    if (currentSection === 'calendar') renderCalBody();
+  });
+}
+
+async function deleteMeeting(id) {
+  if (!confirm('Är du säker på att du vill ta bort det här mötet?')) return;
+  await sb.from('meetings').delete().eq('id', id);
+  closeModal(); toast('Möte borttaget.', 'info');
+  if (currentSection === 'calendar') renderCalBody();
+}
+
+// ═══════════════════════════════════════════
+// BOOKINGS
+// ═══════════════════════════════════════════
+async function renderBookings() {
+  const companyId = currentProfile.company_id;
+  const isAdmin = await checkIsAdmin();
+
+  const [{ data: types }, { data: bookings }] = await Promise.all([
+    sb.from('booking_types').select('*').eq('company_id', companyId),
+    sb.from('bookings').select('*, booking_types(name, color), profiles:booked_by(full_name)')
+      .eq('company_id', companyId).eq('status','confirmed')
+      .order('starts_at')
+  ]);
+
+  document.getElementById('content').innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px">
+      <h2 style="font-size:18px;font-weight:700">Bokningar</h2>
+      ${isAdmin ? `<button class="btn btn-secondary" onclick="openNewBookingTypeModal()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Ny resurstyp
+      </button>` : ''}
+    </div>
+
+    <div class="section-header" style="margin-bottom:12px">
+      <div class="section-title">Tillgängliga resurser</div>
+    </div>
+    <div class="booking-types-grid">
+      ${(types||[]).map(t => `
+        <div class="booking-type-card" onclick="openBookModal('${t.id}')">
+          <div class="booking-type-color" style="background:${t.color}22">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${t.color}" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          </div>
+          <div class="booking-type-name">${t.name}</div>
+          <div class="booking-type-dur">${t.duration_min} min · ${t.location || 'Plats ej angiven'}</div>
+          <div style="margin-top:8px">
+            <span class="badge badge-blue">Boka</span>
+          </div>
+        </div>
+      `).join('') || '<div class="card empty-state" style="grid-column:1/-1">Inga resurser skapade ännu.</div>'}
+    </div>
+
+    <div class="section-header" style="margin:24px 0 12px">
+      <div class="section-title">Kommande bokningar</div>
+    </div>
+    <div class="card card-sm" style="padding:0;overflow:hidden">
+      <table class="bookings-table">
+        <thead><tr><th>Resurs</th><th>Bokad av</th><th>Starttid</th><th>Sluttid</th><th>Åtgärder</th></tr></thead>
+        <tbody>
+        ${(bookings||[]).map(b => `
+          <tr>
+            <td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${b.booking_types?.color||'#6366f1'};margin-right:7px"></span>${b.booking_types?.name||'?'}</td>
+            <td>${b.profiles?.full_name||'Okänd'}</td>
+            <td>${formatDateTime(b.starts_at)}</td>
+            <td>${formatDateTime(b.ends_at)}</td>
+            <td>${b.booked_by === currentUser.id ? `<button class="btn btn-ghost btn-sm" onclick="cancelBooking('${b.id}')">Avboka</button>` : '—'}</td>
+          </tr>
+        `).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--text-muted)">Inga bokningar</td></tr>'}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+async function openNewBookingTypeModal() {
+  showModal('Ny resurstyp', `
+    <div class="form-group">
+      <label class="form-label">Namn *</label>
+      <input class="form-input" id="bt-name" placeholder="t.ex. Mötesrum A">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Beskrivning</label>
+      <input class="form-input" id="bt-desc" placeholder="Kort beskrivning">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Längd (minuter) *</label>
+        <input class="form-input" id="bt-dur" type="number" value="60" min="15">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Plats</label>
+        <input class="form-input" id="bt-loc" placeholder="Plan 2, rum 201">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Färg</label>
+      <input class="form-input" id="bt-color" type="color" value="#6366f1" style="height:40px;cursor:pointer">
+    </div>
+  `, async () => {
+    const name = document.getElementById('bt-name').value.trim();
+    const dur  = parseInt(document.getElementById('bt-dur').value);
+    if (!name || !dur) { toast('Fyll i obligatoriska fält.', 'error'); return; }
+
+    const { error } = await sb.from('booking_types').insert({
+      company_id: currentProfile.company_id,
+      name, description: document.getElementById('bt-desc').value.trim(),
+      duration_min: dur,
+      location: document.getElementById('bt-loc').value.trim(),
+      color: document.getElementById('bt-color').value,
+      created_by: currentUser.id
+    });
+    if (error) { toast('Fel: ' + error.message, 'error'); return; }
+    closeModal(); toast('Resurstyp skapad!', 'success'); renderBookings();
+  });
+}
+
+async function openBookModal(typeId) {
+  const { data: type } = await sb.from('booking_types').select('*').eq('id', typeId).single();
+  if (!type) return;
+
+  // Hämta befintliga bokningar för denna typ nästa 30 dagar
+  const { data: existing } = await sb.from('bookings')
+    .select('starts_at, ends_at')
+    .eq('booking_type_id', typeId).eq('status','confirmed')
+    .gte('starts_at', new Date().toISOString());
+
+  const now = new Date();
+  const defaultStart = new Date(Math.ceil(now.getTime()/900000)*900000); // Närmaste kvart
+  const defaultEnd = new Date(defaultStart.getTime() + type.duration_min * 60000);
+
+  showModal(`Boka: ${type.name}`, `
+    <div class="card card-sm" style="margin-bottom:16px;background:var(--bg)">
+      <div style="font-size:13px;color:var(--text-muted)">${type.description || ''}</div>
+      <div style="font-size:13px;margin-top:4px"><strong>Längd:</strong> ${type.duration_min} min · <strong>Plats:</strong> ${type.location || 'Ej angiven'}</div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Starttid *</label>
+      <input class="form-input" id="book-start" type="datetime-local" value="${toLocalInput(defaultStart)}">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Noteringar</label>
+      <textarea class="form-input form-textarea" id="book-notes" placeholder="Frivilliga anteckningar..."></textarea>
+    </div>
+    ${existing?.length ? `
+      <div style="font-size:12.5px;color:var(--text-muted);margin-top:8px">
+        <strong>Redan bokad:</strong> ${existing.map(b => formatDateTime(b.starts_at)).join(', ')}
+      </div>` : ''}
+  `, async () => {
+    const startStr = document.getElementById('book-start').value;
+    if (!startStr) { toast('Ange starttid.', 'error'); return; }
+    const starts = new Date(startStr);
+    const ends   = new Date(starts.getTime() + type.duration_min * 60000);
+
+    // Kolla överlapp
+    const overlap = (existing||[]).some(b => {
+      const bs = new Date(b.starts_at), be = new Date(b.ends_at);
+      return starts < be && ends > bs;
+    });
+    if (overlap) { toast('Tidsluckan är redan bokad. Välj en annan tid.', 'error'); return; }
+
+    const { error } = await sb.from('bookings').insert({
+      company_id: currentProfile.company_id,
+      booking_type_id: typeId,
+      booked_by: currentUser.id,
+      starts_at: starts.toISOString(),
+      ends_at: ends.toISOString(),
+      notes: document.getElementById('book-notes').value.trim(),
+      status: 'confirmed'
+    });
+    if (error) { toast('Fel: ' + error.message, 'error'); return; }
+    closeModal(); toast('Bokning bekräftad!', 'success'); renderBookings();
+  });
+}
+
+async function cancelBooking(id) {
+  if (!confirm('Avboka denna tid?')) return;
+  await sb.from('bookings').update({ status: 'cancelled' }).eq('id', id);
+  toast('Bokning avbokad.', 'info'); renderBookings();
+}
+
+// ═══════════════════════════════════════════
+// CONTACTS
+// ═══════════════════════════════════════════
+async function renderContacts() {
+  const { data: contacts } = await sb.from('contacts')
+    .select('*').eq('company_id', currentProfile.company_id)
+    .order('full_name');
+
+  document.getElementById('content').innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <h2 style="font-size:18px;font-weight:700">Kontakter (${contacts?.length||0})</h2>
+      <div style="display:flex;gap:8px">
+        <input class="form-input" id="contact-search" placeholder="Sök kontakt..." oninput="filterContacts()" style="width:200px">
+        <button class="btn btn-primary" onclick="openContactModal()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Ny kontakt
+        </button>
+      </div>
+    </div>
+    <div class="contacts-grid" id="contacts-grid">
+      ${renderContactCards(contacts||[])}
+    </div>
+  `;
+  window._contacts = contacts || [];
+}
+
+function renderContactCards(contacts) {
+  if (!contacts.length) return '<div class="card empty-state" style="grid-column:1/-1">Inga kontakter. Lägg till din första kontakt!</div>';
+  return contacts.map(c => `
+    <div class="contact-card">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+        <div class="avatar av-md">${getInitials(c.full_name)}</div>
+        <div>
+          <div class="contact-name">${c.full_name}</div>
+          <div class="contact-company">${c.company || 'Inget företag'}</div>
+        </div>
+      </div>
+      <div class="contact-info">
+        ${c.email ? `<div class="contact-info-item"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>${c.email}</div>` : ''}
+        ${c.phone ? `<div class="contact-info-item"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 13 19.79 19.79 0 0 1 1.61 4.4 2 2 0 0 1 3.59 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6.1 6.1l.91-.91a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>${c.phone}</div>` : ''}
+        ${c.notes ? `<div class="contact-info-item" style="color:var(--text-muted);font-size:12px;margin-top:4px">${c.notes.substring(0,60)}${c.notes.length>60?'...':''}</div>` : ''}
+      </div>
+      <div style="display:flex;gap:6px;margin-top:12px">
+        <button class="btn btn-ghost btn-sm" onclick="openContactModal(${JSON.stringify(c).replace(/"/g,'&quot;')})">Redigera</button>
+        <button class="btn btn-ghost btn-sm" style="color:var(--danger)" onclick="deleteContact('${c.id}')">Ta bort</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function filterContacts() {
+  const q = document.getElementById('contact-search').value.toLowerCase();
+  const filtered = (window._contacts||[]).filter(c =>
+    c.full_name.toLowerCase().includes(q) ||
+    (c.email||'').toLowerCase().includes(q) ||
+    (c.company||'').toLowerCase().includes(q)
+  );
+  document.getElementById('contacts-grid').innerHTML = renderContactCards(filtered);
+}
+
+function openContactModal(c = null) {
+  showModal(c ? 'Redigera kontakt' : 'Ny kontakt', `
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Namn *</label>
+        <input class="form-input" id="c-name" value="${c?.full_name||''}" placeholder="Förnamn Efternamn">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Företag</label>
+        <input class="form-input" id="c-company" value="${c?.company||''}" placeholder="Företagsnamn">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">E-post</label>
+        <input class="form-input" id="c-email" type="email" value="${c?.email||''}" placeholder="namn@exempel.se">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Telefon</label>
+        <input class="form-input" id="c-phone" value="${c?.phone||''}" placeholder="070-000 00 00">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Anteckningar</label>
+      <textarea class="form-input form-textarea" id="c-notes" placeholder="Övrigt...">${c?.notes||''}</textarea>
+    </div>
+  `, async () => {
+    const name = document.getElementById('c-name').value.trim();
+    if (!name) { toast('Namn är obligatoriskt.', 'error'); return; }
+
+    const payload = {
+      company_id: currentProfile.company_id,
+      created_by: currentUser.id,
+      full_name: name,
+      company: document.getElementById('c-company').value.trim(),
+      email:   document.getElementById('c-email').value.trim(),
+      phone:   document.getElementById('c-phone').value.trim(),
+      notes:   document.getElementById('c-notes').value.trim()
+    };
+
+    const { error } = c
+      ? await sb.from('contacts').update(payload).eq('id', c.id)
+      : await sb.from('contacts').insert(payload);
+
+    if (error) { toast('Fel: ' + error.message, 'error'); return; }
+    closeModal(); toast(c ? 'Kontakt uppdaterad!' : 'Kontakt tillagd!', 'success'); renderContacts();
+  }, c ? 'Spara' : 'Lägg till');
+}
+
+async function deleteContact(id) {
+  if (!confirm('Ta bort kontakten?')) return;
+  await sb.from('contacts').delete().eq('id', id);
+  toast('Kontakt borttagen.', 'info'); renderContacts();
+}
+
+// ═══════════════════════════════════════════
+// FILES
+// ═══════════════════════════════════════════
+async function renderFiles() {
+  const { data: files } = await sb.from('files')
+    .select('*, profiles:uploaded_by(full_name)')
+    .eq('company_id', currentProfile.company_id)
+    .order('created_at', { ascending: false });
+
+  document.getElementById('content').innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <h2 style="font-size:18px;font-weight:700">Filer (${files?.length||0})</h2>
+      <label class="btn btn-primary" style="cursor:pointer">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        Ladda upp fil
+        <input type="file" id="file-upload" style="display:none" onchange="uploadFile(event)">
+      </label>
+    </div>
+    <div class="card" style="padding:0;overflow:hidden">
+      <div style="padding:11px 14px;border-bottom:1px solid var(--border);display:grid;grid-template-columns:36px 1fr 160px 100px 80px;gap:12px;font-size:12px;font-weight:600;color:var(--text-muted)">
+        <div></div><div>Namn</div><div>Uppladdad av</div><div>Storlek</div><div></div>
+      </div>
+      <div id="files-list">
+        ${(files||[]).length ? (files||[]).map(f => renderFileRow(f)).join('') : '<div class="empty-state">Inga filer uppladdade</div>'}
+      </div>
+    </div>
+    <div id="upload-progress" style="display:none;margin-top:12px">
+      <div class="card card-sm" style="display:flex;align-items:center;gap:10px">
+        <div class="spinner"></div> Laddar upp...
+      </div>
+    </div>
+  `;
+}
+
+function renderFileRow(f) {
+  const icon = fileIcon(f.mime_type);
+  return `
+    <div class="file-row" style="display:grid;grid-template-columns:36px 1fr 160px 100px 80px;gap:12px;align-items:center">
+      <div class="file-icon" style="background:var(--bg)">${icon}</div>
+      <div class="file-name">${f.name}</div>
+      <div class="file-meta" style="text-align:left">${f.profiles?.full_name||'?'}</div>
+      <div class="file-meta" style="text-align:left">${formatBytes(f.size_bytes)}</div>
+      <div class="file-actions">
+        <button class="btn btn-ghost btn-sm" onclick="downloadFile('${f.storage_path}','${f.name}')" title="Ladda ner">↓</button>
+        ${f.uploaded_by === currentUser.id ? `<button class="btn btn-ghost btn-sm" style="color:var(--danger)" onclick="deleteFile('${f.id}','${f.storage_path}')" title="Ta bort">✕</button>` : ''}
+      </div>
+    </div>
+  `;
+}
+
+function fileIcon(mime) {
+  if (!mime) return '📄';
+  if (mime.startsWith('image')) return '🖼️';
+  if (mime.includes('pdf'))    return '📕';
+  if (mime.includes('sheet') || mime.includes('excel') || mime.includes('csv')) return '📊';
+  if (mime.includes('word') || mime.includes('document')) return '📝';
+  if (mime.includes('zip') || mime.includes('rar'))       return '📦';
+  if (mime.includes('video')) return '🎬';
+  return '📄';
+}
+
+async function uploadFile(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  document.getElementById('upload-progress').style.display = '';
+
+  const path = `${currentProfile.company_id}/${Date.now()}_${file.name}`;
+  const { error: upErr } = await sb.storage.from('workly-files').upload(path, file);
+
+  if (upErr) {
+    document.getElementById('upload-progress').style.display = 'none';
+    toast('Uppladdning misslyckades: ' + upErr.message, 'error');
+    return;
+  }
+
+  await sb.from('files').insert({
+    company_id: currentProfile.company_id,
+    uploaded_by: currentUser.id,
+    name: file.name,
+    size_bytes: file.size,
+    mime_type: file.type,
+    storage_path: path
+  });
+
+  document.getElementById('upload-progress').style.display = 'none';
+  toast('Fil uppladdad!', 'success');
+  renderFiles();
+}
+
+async function downloadFile(storagePath, name) {
+  const { data, error } = await sb.storage.from('workly-files').download(storagePath);
+  if (error) { toast('Kunde inte ladda ner fil.', 'error'); return; }
+  const url = URL.createObjectURL(data);
+  const a = document.createElement('a'); a.href = url; a.download = name; a.click();
+  URL.revokeObjectURL(url);
+}
+
+async function deleteFile(id, path) {
+  if (!confirm('Ta bort filen permanent?')) return;
+  await sb.storage.from('workly-files').remove([path]);
+  await sb.from('files').delete().eq('id', id);
+  toast('Fil borttagen.', 'info'); renderFiles();
+}
+
+// ═══════════════════════════════════════════
+// TASKS
+// ═══════════════════════════════════════════
+let taskFilter = { status: 'all', priority: 'all' };
+
+async function renderTasks() {
+  const { data: members } = await sb.from('company_members')
+    .select('profiles(id, full_name)').eq('company_id', currentProfile.company_id);
+  window._taskMembers = members?.map(m => m.profiles).filter(Boolean) || [];
+
+  await loadTasks();
+}
+
+async function loadTasks() {
+  let query = sb.from('tasks').select('*, profiles:assigned_to(full_name), creator:created_by(full_name)')
+    .eq('company_id', currentProfile.company_id);
+  if (taskFilter.status !== 'all') query = query.eq('status', taskFilter.status);
+  if (taskFilter.priority !== 'all') query = query.eq('priority', taskFilter.priority);
+  query = query.order('created_at', { ascending: false });
+  const { data: tasks } = await query;
+
+  document.getElementById('content').innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <h2 style="font-size:18px;font-weight:700">Uppgifter (${tasks?.length||0})</h2>
+      <button class="btn btn-primary" onclick="openNewTaskModal()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Ny uppgift
+      </button>
+    </div>
+    <div class="tasks-filter-bar">
+      <span style="font-size:12px;font-weight:600;color:var(--text-muted);padding:5px 2px">Status:</span>
+      ${['all','todo','in_progress','done'].map(s => `
+        <div class="filter-chip ${taskFilter.status===s?'active':''}" onclick="setTaskFilter('status','${s}')">${s==='all'?'Alla':statusLabel(s)}</div>
+      `).join('')}
+      <span style="font-size:12px;font-weight:600;color:var(--text-muted);padding:5px 10px">Prioritet:</span>
+      ${['all','high','normal','low'].map(p => `
+        <div class="filter-chip ${taskFilter.priority===p?'active':''}" onclick="setTaskFilter('priority','${p}')">${p==='all'?'Alla':priorityLabel(p)}</div>
+      `).join('')}
+    </div>
+    <div id="task-list">
+      ${(tasks||[]).map(t => renderTaskItem(t)).join('') || '<div class="card empty-state">Inga uppgifter matchar filtret.</div>'}
+    </div>
+  `;
+}
+
+function renderTaskItem(t) {
+  const isDone = t.status === 'done';
+  const isOverdue = t.due_date && new Date(t.due_date) < new Date() && !isDone;
+  return `
+    <div class="task-item">
+      <div class="task-check ${isDone?'done':''}" onclick="toggleTask('${t.id}','${t.status}')">
+        ${isDone ? '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
+      </div>
+      <div style="flex:1;min-width:0">
+        <div class="task-title ${isDone?'done':''}">${t.title}</div>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:4px">
+          <span class="badge ${isDone?'status-done':t.status==='in_progress'?'status-in_progress':'status-todo'}">${statusLabel(t.status)}</span>
+          <span class="badge priority-${t.priority}">${priorityLabel(t.priority)}</span>
+          ${t.profiles ? `<span style="font-size:12px;color:var(--text-muted)">→ ${t.profiles.full_name}</span>` : ''}
+          ${t.due_date ? `<span class="task-due ${isOverdue?'overdue':''}">${isOverdue?'⚠ ':''}${formatDate(new Date(t.due_date))}</span>` : ''}
+        </div>
+      </div>
+      <div style="display:flex;gap:4px">
+        <button class="btn btn-ghost btn-sm" onclick="openEditTaskModal(${JSON.stringify(t).replace(/"/g,'&quot;')})">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+        </button>
+        <button class="btn btn-ghost btn-sm" style="color:var(--danger)" onclick="deleteTask('${t.id}')">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function setTaskFilter(key, val) {
+  taskFilter[key] = val;
+  loadTasks();
+}
+
+async function toggleTask(id, currentStatus) {
+  const newStatus = currentStatus === 'done' ? 'todo' : 'done';
+  await sb.from('tasks').update({ status: newStatus }).eq('id', id);
+  loadTasks();
+}
+
+function openNewTaskModal() {
+  const members = window._taskMembers || [];
+  showModal('Ny uppgift', `
+    <div class="form-group">
+      <label class="form-label">Titel *</label>
+      <input class="form-input" id="t-title" placeholder="Vad ska göras?">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Beskrivning</label>
+      <textarea class="form-input form-textarea" id="t-desc" placeholder="Frivilliga detaljer..."></textarea>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Prioritet</label>
+        <select class="form-input form-select" id="t-prio">
+          <option value="low">Låg</option>
+          <option value="normal" selected>Normal</option>
+          <option value="high">Hög</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Status</label>
+        <select class="form-input form-select" id="t-status">
+          <option value="todo">Ej påbörjad</option>
+          <option value="in_progress">Pågående</option>
+          <option value="done">Klar</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Tilldela till</label>
+        <select class="form-input form-select" id="t-assign">
+          <option value="">Ingen</option>
+          ${members.map(m => `<option value="${m.id}" ${m.id===currentUser.id?'selected':''}>${m.full_name}</option>`).join('')}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Deadline</label>
+        <input class="form-input" id="t-due" type="date">
+      </div>
+    </div>
+  `, async () => {
+    const title = document.getElementById('t-title').value.trim();
+    if (!title) { toast('Titel krävs.', 'error'); return; }
+    const { error } = await sb.from('tasks').insert({
+      company_id: currentProfile.company_id,
+      created_by: currentUser.id,
+      assigned_to: document.getElementById('t-assign').value || null,
+      title, description: document.getElementById('t-desc').value.trim(),
+      priority: document.getElementById('t-prio').value,
+      status: document.getElementById('t-status').value,
+      due_date: document.getElementById('t-due').value || null
+    });
+    if (error) { toast('Fel: ' + error.message, 'error'); return; }
+    closeModal(); toast('Uppgift skapad!', 'success'); loadTasks();
+  });
+}
+
+function openEditTaskModal(t) {
+  const members = window._taskMembers || [];
+  showModal('Redigera uppgift', `
+    <div class="form-group">
+      <label class="form-label">Titel *</label>
+      <input class="form-input" id="t-title" value="${escHtml(t.title)}">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Beskrivning</label>
+      <textarea class="form-input form-textarea" id="t-desc">${escHtml(t.description||'')}</textarea>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Prioritet</label>
+        <select class="form-input form-select" id="t-prio">
+          <option value="low" ${t.priority==='low'?'selected':''}>Låg</option>
+          <option value="normal" ${t.priority==='normal'?'selected':''}>Normal</option>
+          <option value="high" ${t.priority==='high'?'selected':''}>Hög</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Status</label>
+        <select class="form-input form-select" id="t-status">
+          <option value="todo" ${t.status==='todo'?'selected':''}>Ej påbörjad</option>
+          <option value="in_progress" ${t.status==='in_progress'?'selected':''}>Pågående</option>
+          <option value="done" ${t.status==='done'?'selected':''}>Klar</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Tilldela till</label>
+        <select class="form-input form-select" id="t-assign">
+          <option value="">Ingen</option>
+          ${members.map(m => `<option value="${m.id}" ${m.id===t.assigned_to?'selected':''}>${m.full_name}</option>`).join('')}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Deadline</label>
+        <input class="form-input" id="t-due" type="date" value="${t.due_date||''}">
+      </div>
+    </div>
+  `, async () => {
+    const title = document.getElementById('t-title').value.trim();
+    if (!title) { toast('Titel krävs.', 'error'); return; }
+    const { error } = await sb.from('tasks').update({
+      title, description: document.getElementById('t-desc').value.trim(),
+      priority: document.getElementById('t-prio').value,
+      status: document.getElementById('t-status').value,
+      assigned_to: document.getElementById('t-assign').value || null,
+      due_date: document.getElementById('t-due').value || null
+    }).eq('id', t.id);
+    if (error) { toast('Fel: ' + error.message, 'error'); return; }
+    closeModal(); toast('Uppgift uppdaterad!', 'success'); loadTasks();
+  }, 'Spara');
+}
+
+async function deleteTask(id) {
+  if (!confirm('Ta bort uppgiften?')) return;
+  await sb.from('tasks').delete().eq('id', id);
+  toast('Uppgift borttagen.', 'info'); loadTasks();
+}
+
+// ═══════════════════════════════════════════
+// NOTIFICATIONS
+// ═══════════════════════════════════════════
+async function renderNotifications() {
+  const { data: notifs } = await sb.from('notifications')
+    .select('*').eq('user_id', currentUser.id)
+    .order('created_at', { ascending: false }).limit(50);
+
+  const unread = (notifs||[]).filter(n => !n.is_read);
+  if (unread.length) {
+    await sb.from('notifications').update({ is_read: true })
+      .eq('user_id', currentUser.id).eq('is_read', false);
+    refreshUnreadCounts();
+  }
+
+  document.getElementById('content').innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <h2 style="font-size:18px;font-weight:700">Notiser</h2>
+      ${notifs?.length ? `<button class="btn btn-ghost btn-sm" onclick="clearAllNotifications()">Rensa alla</button>` : ''}
+    </div>
+    <div class="card" style="padding:0;overflow:hidden">
+      ${(notifs||[]).length ? (notifs||[]).map(n => `
+        <div class="notif-item ${!n.is_read?'unread':''}">
+          <div class="notif-icon" style="background:${notifColor(n.type)}22">
+            ${notifIcon(n.type)}
+          </div>
+          <div class="notif-body">
+            <div class="notif-title">${n.title}</div>
+            ${n.body ? `<div class="notif-desc">${n.body}</div>` : ''}
+            <div class="notif-time">${timeAgo(n.created_at)}</div>
+          </div>
+        </div>
+      `).join('') : '<div class="empty-state">Du har inga notiser</div>'}
+    </div>
+  `;
+}
+
+async function clearAllNotifications() {
+  if (!confirm('Ta bort alla notiser?')) return;
+  await sb.from('notifications').delete().eq('user_id', currentUser.id);
+  toast('Alla notiser rensade.', 'info'); renderNotifications();
+}
+
+function notifColor(type) {
+  const map = { message:'#6366f1', meeting_invite:'#10b981', booking_created:'#f59e0b', task_assigned:'#ef4444', general:'#6b7280' };
+  return map[type] || '#6b7280';
+}
+
+function notifIcon(type) {
+  const svgs = {
+    message: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6366f1" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+    meeting_invite: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
+    task_assigned: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
+    booking_created: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>',
+    general: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>'
+  };
+  return svgs[type] || svgs.general;
+}
+
+// ═══════════════════════════════════════════
+// SETTINGS
+// ═══════════════════════════════════════════
+let settingsTab = 'profile';
+
+async function renderSettings() {
+  document.getElementById('content').innerHTML = `
+    <h2 style="font-size:18px;font-weight:700;margin-bottom:20px">Inställningar</h2>
+    <div class="settings-layout">
+      <div>
+        <div class="settings-nav-item ${settingsTab==='profile'?'active':''}" onclick="setSettingsTab('profile')">Profil</div>
+        <div class="settings-nav-item ${settingsTab==='company'?'active':''}" onclick="setSettingsTab('company')">Företag</div>
+        <div class="settings-nav-item ${settingsTab==='security'?'active':''}" onclick="setSettingsTab('security')">Säkerhet</div>
+        <div class="settings-nav-item ${settingsTab==='notifications'?'active':''}" onclick="setSettingsTab('notifications')">Notiser</div>
+      </div>
+      <div id="settings-panel"></div>
+    </div>
+  `;
+  renderSettingsPanel();
+}
+
+function setSettingsTab(tab) { settingsTab = tab; renderSettings(); }
+
+async function renderSettingsPanel() {
+  const panel = document.getElementById('settings-panel');
+  if (!panel) return;
+
+  if (settingsTab === 'profile') {
+    panel.innerHTML = `
+      <div class="card">
+        <div class="settings-section">
+          <div class="settings-section-title">Din profil</div>
+          <div class="settings-section-desc">Uppdatera dina personliga uppgifter</div>
+          <div style="display:flex;align-items:center;gap:14px;margin-bottom:20px">
+            <div class="avatar av-lg">${getInitials(currentProfile?.full_name||'?')}</div>
+            <div>
+              <div style="font-weight:600">${currentProfile?.full_name||''}</div>
+              <div style="font-size:13px;color:var(--text-muted)">${currentUser.email}</div>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Fullständigt namn</label>
+              <input class="form-input" id="prof-name" value="${escHtml(currentProfile?.full_name||'')}">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Jobbtitel</label>
+              <input class="form-input" id="prof-title" value="${escHtml(currentProfile?.job_title||'')}" placeholder="t.ex. Produktchef">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Telefon</label>
+            <input class="form-input" id="prof-phone" value="${escHtml(currentProfile?.phone||'')}" placeholder="070-000 00 00">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Bio</label>
+            <textarea class="form-input form-textarea" id="prof-bio" placeholder="Kort beskrivning om dig...">${escHtml(currentProfile?.bio||'')}</textarea>
+          </div>
+          <button class="btn btn-primary" onclick="saveProfile()">Spara ändringar</button>
+        </div>
+      </div>
+    `;
+  } else if (settingsTab === 'company') {
+    const { data: company } = await sb.from('companies').select('*').eq('id', currentProfile.company_id).single();
+    panel.innerHTML = `
+      <div class="card">
+        <div class="settings-section">
+          <div class="settings-section-title">Företagsinformation</div>
+          <div class="settings-section-desc">Administrera din organisations inställningar</div>
+          <div class="form-group">
+            <label class="form-label">Företagsnamn</label>
+            <input class="form-input" id="comp-name" value="${escHtml(company?.name||'')}">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Slug (URL-identifierare)</label>
+            <input class="form-input" value="${escHtml(company?.slug||'')}" disabled style="background:var(--bg);color:var(--text-muted)">
+          </div>
+          <button class="btn btn-primary" onclick="saveCompany()">Spara</button>
+        </div>
+      </div>
+    `;
+  } else if (settingsTab === 'security') {
+    panel.innerHTML = `
+      <div class="card">
+        <div class="settings-section">
+          <div class="settings-section-title">Säkerhet</div>
+          <div class="settings-section-desc">Hantera lösenord och inloggning</div>
+          <div class="form-group">
+            <label class="form-label">Nytt lösenord</label>
+            <input class="form-input" id="new-pw" type="password" placeholder="Minst 8 tecken">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Bekräfta lösenord</label>
+            <input class="form-input" id="conf-pw" type="password" placeholder="Upprepa lösenordet">
+          </div>
+          <button class="btn btn-primary" onclick="changePassword()">Byt lösenord</button>
+          <hr style="border:none;border-top:1px solid var(--border);margin:20px 0">
+          <div class="settings-section-title" style="margin-bottom:4px">Logga ut</div>
+          <div class="settings-section-desc">Avsluta din aktiva session</div>
+          <button class="btn btn-secondary" onclick="handleLogout()">Logga ut från Workly</button>
+        </div>
+      </div>
+    `;
+  } else if (settingsTab === 'notifications') {
+    panel.innerHTML = `
+      <div class="card">
+        <div class="settings-section">
+          <div class="settings-section-title">Notifikationsinställningar</div>
+          <div class="settings-section-desc">Välj vilka händelser du vill få notiser för</div>
+          <div class="settings-row">
+            <div class="settings-row-info">
+              <div class="label">Nya meddelanden</div>
+              <div class="desc">Notis vid inkommande chattmeddelanden</div>
+            </div>
+            <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+          </div>
+          <div class="settings-row">
+            <div class="settings-row-info">
+              <div class="label">Mötespåminnelser</div>
+              <div class="desc">Notis 15 min innan möte börjar</div>
+            </div>
+            <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+          </div>
+          <div class="settings-row">
+            <div class="settings-row-info">
+              <div class="label">Uppgiftstilldelning</div>
+              <div class="desc">Notis när en uppgift tilldelas till dig</div>
+            </div>
+            <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+          </div>
+          <div class="settings-row">
+            <div class="settings-row-info">
+              <div class="label">Bokningsbekräftelser</div>
+              <div class="desc">Notis när en bokning skapas eller avbokas</div>
+            </div>
+            <div class="toggle" onclick="this.classList.toggle('on')"></div>
+          </div>
+          <div style="margin-top:16px;padding:12px;background:var(--accent-light);border-radius:var(--radius-sm);font-size:13px;color:var(--accent)">
+            <strong>E-postnotiser</strong> kräver att SMTP konfigureras i Supabase Dashboard → Authentication → SMTP Settings.
+          </div>
+        </div>
+      </div>
+    `;
+  }
+}
+
+async function saveProfile() {
+  const name  = document.getElementById('prof-name').value.trim();
+  const title = document.getElementById('prof-title').value.trim();
+  const phone = document.getElementById('prof-phone').value.trim();
+  const bio   = document.getElementById('prof-bio').value.trim();
+
+  if (!name) { toast('Namn krävs.', 'error'); return; }
+  const { error } = await sb.from('profiles').update({ full_name:name, job_title:title, phone, bio }).eq('id', currentUser.id);
+  if (error) { toast('Fel: ' + error.message, 'error'); return; }
+  currentProfile = { ...currentProfile, full_name:name, job_title:title, phone, bio };
+  updateSidebarUser();
+  toast('Profil sparad!', 'success');
+}
+
+async function saveCompany() {
+  const name = document.getElementById('comp-name').value.trim();
+  if (!name) { toast('Namn krävs.', 'error'); return; }
+  const { error } = await sb.from('companies').update({ name }).eq('id', currentProfile.company_id);
+  if (error) { toast('Fel: ' + error.message, 'error'); return; }
+  document.getElementById('sb-company-name').textContent = name;
+  toast('Företagsnamn uppdaterat!', 'success');
+}
+
+async function changePassword() {
+  const pw1 = document.getElementById('new-pw').value;
+  const pw2 = document.getElementById('conf-pw').value;
+  if (!pw1 || !pw2) { toast('Fyll i båda fälten.', 'error'); return; }
+  if (pw1 !== pw2) { toast('Lösenorden matchar inte.', 'error'); return; }
+  if (pw1.length < 8) { toast('Minst 8 tecken.', 'error'); return; }
+  const { error } = await sb.auth.updateUser({ password: pw1 });
+  if (error) { toast('Fel: ' + error.message, 'error'); return; }
+  toast('Lösenord bytt!', 'success');
+  document.getElementById('new-pw').value = '';
+  document.getElementById('conf-pw').value = '';
+}
+
+// ═══════════════════════════════════════════
+// GLOBAL SEARCH
+// ═══════════════════════════════════════════
+async function handleGlobalSearch(e) {
+  if (e.key !== 'Enter') return;
+  const q = document.getElementById('global-search').value.trim();
+  if (!q || q.length < 2) return;
+  const companyId = currentProfile.company_id;
+
+  const [
+    { data: contacts },
+    { data: tasks },
+    { data: meetings }
+  ] = await Promise.all([
+    sb.from('contacts').select('id,full_name').eq('company_id', companyId).ilike('full_name', `%${q}%`).limit(5),
+    sb.from('tasks').select('id,title').eq('company_id', companyId).ilike('title', `%${q}%`).limit(5),
+    sb.from('meetings').select('id,title').eq('company_id', companyId).ilike('title', `%${q}%`).limit(5)
+  ]);
+
+  const results = [
+    ...(contacts||[]).map(c => ({ type:'Kontakt', label:c.full_name, action:()=>navigate('contacts') })),
+    ...(tasks||[]).map(t => ({ type:'Uppgift', label:t.title, action:()=>navigate('tasks') })),
+    ...(meetings||[]).map(m => ({ type:'Möte', label:m.title, action:()=>navigate('calendar') }))
+  ];
+
+  if (!results.length) { toast('Inga resultat hittades.', 'info'); return; }
+
+  showModal(`Sökresultat: "${q}"`, `
+    <div>
+      ${results.map((r,i) => `
+        <div style="padding:10px 0;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;cursor:pointer"
+             onclick="searchResult_${i}()">
+          <span class="badge badge-gray">${r.type}</span>
+          <span>${r.label}</span>
+        </div>
+      `).join('')}
+    </div>
+  `, null);
+
+  // Bind resultat-actions
+  results.forEach((r,i) => {
+    window[`searchResult_${i}`] = () => { closeModal(); r.action(); };
+  });
+  document.getElementById('global-search').value = '';
+}
+
+// ═══════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════
+async function checkIsAdmin() {
+  const { data } = await sb.from('company_members')
+    .select('role').eq('company_id', currentProfile.company_id).eq('user_id', currentUser.id).single();
+  return data && ['owner','admin'].includes(data.role);
+}
+
+function escHtml(str) {
+  if (!str) return '';
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function formatDate(d) {
+  return d.toLocaleDateString('sv-SE', { day:'numeric', month:'short', year:'numeric' });
+}
+
+function formatDateTime(str) {
+  return new Date(str).toLocaleDateString('sv-SE', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
+}
+
+function formatTime(str) {
+  return new Date(str).toLocaleTimeString('sv-SE', { hour:'2-digit', minute:'2-digit' });
+}
+
+function formatBytes(bytes) {
+  if (!bytes) return '—';
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1048576) return (bytes/1024).toFixed(1) + ' KB';
+  return (bytes/1048576).toFixed(1) + ' MB';
+}
+
+function timeAgo(str) {
+  const diff = Date.now() - new Date(str).getTime();
+  const mins = Math.floor(diff/60000);
+  if (mins < 1) return 'Just nu';
+  if (mins < 60) return `${mins} min sedan`;
+  const hours = Math.floor(mins/60);
+  if (hours < 24) return `${hours} tim sedan`;
+  return `${Math.floor(hours/24)} dagar sedan`;
+}
+
+function statusLabel(s) {
+  return { todo:'Ej påbörjad', in_progress:'Pågående', done:'Klar' }[s] || s;
+}
+
+function priorityLabel(p) {
+  return { low:'Låg', normal:'Normal', high:'Hög' }[p] || p;
+}
+
+function getWeekNumber(d) {
+  const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const day  = date.getUTCDay() || 7;
+  date.setUTCDate(date.getUTCDate() + 4 - day);
+  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+  return Math.ceil(((date-yearStart)/86400000+1)/7);
+}
+
+function toLocalInput(date) {
+  const d = new Date(date.getTime() - date.getTimezoneOffset()*60000);
+  return d.toISOString().slice(0,16);
+}
+
+// ═══════════════════════════════════════════
+// MODAL SYSTEM
+// ═══════════════════════════════════════════
+function showModal(title, bodyHtml, onConfirm, confirmLabel = 'Bekräfta') {
+  const existing = document.getElementById('modal-overlay');
+  if (existing) existing.remove();
+
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay'; overlay.id = 'modal-overlay';
+  overlay.addEventListener('click', e => { if (e.target === overlay) closeModal(); });
+
+  overlay.innerHTML = `
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title">${title}</div>
+        <button class="btn btn-ghost" onclick="closeModal()" style="padding:4px">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">${bodyHtml}</div>
+      ${onConfirm ? `
+        <div class="modal-footer">
+          <button class="btn btn-secondary" onclick="closeModal()">Avbryt</button>
+          <button class="btn btn-primary" id="modal-confirm-btn" onclick="modalConfirm()">${confirmLabel}</button>
+        </div>
+      ` : ''}
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  window._modalConfirm = onConfirm;
+
+  // Fokus på första input
+  setTimeout(() => { const inp = overlay.querySelector('input:not([type="checkbox"]):not([disabled])'); if (inp) inp.focus(); }, 100);
+}
+
+async function modalConfirm() {
+  if (!window._modalConfirm) return;
+  const btn = document.getElementById('modal-confirm-btn');
+  if (btn) btn.disabled = true;
+  try {
+    await window._modalConfirm();
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function closeModal() {
+  const el = document.getElementById('modal-overlay');
+  if (el) el.remove();
+  window._modalConfirm = null;
+}
+
+// ═══════════════════════════════════════════
+// BOOTSTRAP
+// ═══════════════════════════════════════════
+(async function init() {
+  // Kolla om Supabase är konfigurerat
+  if (SUPABASE_URL.includes('DITT-PROJEKT-ID') || SUPABASE_ANON_KEY.includes('DIN-ANON-KEY')) {
+    document.getElementById('auth-screen').innerHTML = `
+      <div class="auth-box">
+        <div class="auth-logo"><div class="auth-logo-mark">W</div><div class="auth-logo-name">Workly</div></div>
+        <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:16px;margin-bottom:16px">
+          <strong style="color:#991b1b">⚠ Konfiguration saknas</strong>
+          <p style="font-size:13px;color:#991b1b;margin-top:6px">
+            Öppna <code>index.html</code> och ersätt:<br>
+            <code>SUPABASE_URL</code> med din projekt-URL<br>
+            <code>SUPABASE_ANON_KEY</code> med din anon-nyckel<br><br>
+            Hitta dessa i Supabase Dashboard → Project Settings → API
+          </p>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  // Kolla aktiv session
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) {
+    await initApp(session.user);
+  }
+
+  // Lyssna på auth-ändringar
+  sb.auth.onAuthStateChange(async (event, session) => {
+    if (event === 'SIGNED_IN' && session) {
+      if (!currentUser) await initApp(session.user);
+    } else if (event === 'SIGNED_OUT') {
+      currentUser = null;
+      document.getElementById('app').style.display = 'none';
+      document.getElementById('auth-screen').style.display = 'flex';
+    }
+  });
+})();
+</script>
+</body>
+</html>
